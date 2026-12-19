@@ -1,0 +1,42 @@
+export type Summary = { id: number; question: string; created_at: string }
+export type Library = { count: number; unique_sources: number; entries: Summary[] }
+export type Entry = Summary & {
+  answer: string
+  sources: { number: number; url: string; title: string; excerpt: string }[]
+}
+export type Progress = { stage: string; message: string; entry?: Entry }
+
+export async function get<T>(path: string): Promise<T> {
+  const response = await fetch('/api/' + path)
+  if (!response.ok) throw new Error('API request failed')
+  return response.json()
+}
+
+export async function research(question: string, receive: (event: Progress) => void) {
+  const response = await fetch('/api/research', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question }),
+  })
+  if (!response.ok || !response.body) {
+    const error = await response.json().catch(() => null)
+    receive({ stage: 'error', message: typeof error?.detail === 'string'
+      ? error.detail : 'Unable to start research. Check your question and backend.' })
+    return
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) throw new Error('Incomplete research stream')
+    buffer += value
+    const lines = buffer.split('\n')
+    buffer = lines.pop()!
+    for (const line of lines) {
+      if (!line.trim()) continue
+      const event: Progress = JSON.parse(line)
+      receive(event)
+      if (['error', 'complete'].includes(event.stage)) return
+    }
+  }
+}

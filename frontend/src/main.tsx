@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowRight, Atom, Box, BrainCircuit, ChevronRight, Database, LoaderCircle,
+  Orbit, Search, Settings2, Telescope, X,
+} from 'lucide-react'
+import '@fontsource-variable/manrope'
+import { get, research, type Entry, type Library, type Progress } from './api'
+import { Counter, Feed, Response } from './Panels'
+import { Orb } from './Orb'
+import './style.css'
+
+const pages = { Research: Telescope, Knowledge: Database, Sandbox: Box }
+type Page = keyof typeof pages
+const suggestions = [
+  { topic: 'Quantum computing', icon: Atom, question: 'How does quantum computing work?' },
+  { topic: 'Neural networks', icon: BrainCircuit, question: 'How do neural networks learn?' },
+  { topic: 'Black holes', icon: Orbit, question: 'How do black holes form?' },
+]
+
+function App() {
+  const [page, setPage] = useState<Page>('Research')
+  const [library, setLibrary] = useState<Library | null>(null)
+  const [missing, setMissing] = useState<string[] | null>(null)
+  const [offline, setOffline] = useState(false)
+  const [question, setQuestion] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [events, setEvents] = useState<Progress[]>([])
+  const [answer, setAnswer] = useState<Entry>()
+  const [saved, setSaved] = useState<Entry>()
+  const [loadError, setLoadError] = useState(false)
+  const settings = useRef<HTMLDialogElement>(null)
+  const field = useRef<HTMLInputElement>(null)
+  const selection = useRef(0)
+
+  async function refresh() {
+    try {
+      const [health, db] = await Promise.all([
+        get<{ missing: string[] }>('health'), get<Library>('knowledge'),
+      ])
+      setMissing(health.missing)
+      setLibrary(db)
+      setOffline(false)
+    } catch {
+      setOffline(true)
+      setLibrary(null)
+      setMissing(null)
+    }
+  }
+  useEffect(() => {
+    void refresh()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (busy || !question.trim()) return
+    setBusy(true)
+    setAnswer(undefined)
+    setEvents([])
+    try {
+      await research(question.trim(), event => {
+        setEvents(previous => [...previous, event])
+        if (event.entry) setAnswer(event.entry)
+      })
+    } catch {
+      setEvents(prev => [...prev, { stage: 'error', message: 'Connection interrupted. Check the backend and saved entries.' }])
+    } finally {
+      setBusy(false)
+      void refresh()
+    }
+  }
+  function navigate(next: Page) {
+    selection.current++
+    setPage(next)
+    setSaved(undefined)
+    setLoadError(false)
+    if (next === 'Knowledge') void refresh()
+  }
+  async function read(id: number) {
+    const request = ++selection.current
+    setLoadError(false)
+    try {
+      const entry = await get<Entry>('knowledge/' + id)
+      if (selection.current === request) setSaved(entry)
+    } catch {
+      if (selection.current === request) setLoadError(true)
+    }
+  }
+  const online = offline ? 'Offline' : missing ? 'Online' : 'Connecting'
+  return <>
+    <header><div className="bar">
+      <button className="brand" onClick={() => navigate('Research')} aria-label="AIG home">
+        <img src="/aig.svg" width="36" alt=""/>AIG
+      </button>
+      <nav aria-label="Workspace">
+        {Object.entries(pages).map(([label, Icon]) =>
+          <button key={label} onClick={() => navigate(label as Page)}
+            aria-current={page === label ? 'page' : undefined}>
+            <Icon size={17}/>{label}
+          </button>)}
+      </nav>
+      <div className="tools">
+        <span className={online}><i />API {online.toLowerCase()}</span>
+        <button title="Provider settings" aria-label="Provider settings"
+          onClick={() => { void refresh(); settings.current?.showModal() }}><Settings2 size={19}/></button>
+      </div>
+    </div></header>
+    <main>
+      {offline && <p className="notice warning" role="alert">Cannot reach the local API.
+        <button className="underline ml-2" onClick={refresh}>Retry</button></p>}
+      {page === 'Research' && <>
+        <section className={'hero' + (events.length || busy ? ' compact' : '')}>
+          <Orb busy={busy} />
+          <h1>What should I <span>learn?</span></h1>
+          <form onSubmit={submit}>
+            <Search className="search" size={23} />
+            <input ref={field} placeholder="Ask a question or explore a topic..." aria-label="Research question"
+              value={question} onChange={e => setQuestion(e.target.value)} maxLength={400} disabled={busy} />
+            <button className="primary" aria-label="Research question" disabled={busy || !question.trim()}>
+              <span>{busy ? 'Researching' : 'Research'}</span>
+              {busy ? <LoaderCircle size={19} className="animate-spin" /> : <ArrowRight size={19}/>}
+            </button>
+          </form>
+          {!busy && !events.length && <div className="suggestions">
+            {suggestions.map(({ question, topic, icon: Icon }) =>
+              <button key={topic} onClick={() => { setQuestion(question); field.current?.focus() }}>
+                <Icon size={16}/>{topic}
+              </button>)}
+          </div>}
+        </section>
+        <div className="panels">
+          <Feed busy={busy} events={events}/>
+          <Counter library={library} open={() => navigate('Knowledge')}/>
+        </div>
+        {answer && <Response entry={answer}/>}
+        {!!events.length && !busy && <button className="reset" onClick={() => {
+          setQuestion(''); setEvents([]); setAnswer(undefined); field.current?.focus()
+        }}>New question <ArrowRight size={16}/></button>}
+      </>}
+      {page === 'Knowledge' && <section className="secondary">
+        <h1>Knowledge base</h1>
+        {saved ? <>
+          <button className="back" onClick={() => setSaved(undefined)}>← All entries</button>
+          <Response entry={saved}/>
+        </> : <>
+          {library?.count === 0 && <p>Your first sourced answer will appear here.</p>}
+          {loadError && <p role="alert" className="warning">Unable to load this entry. Please retry.</p>}
+          {library?.entries.map(entry => <button className="panel row item" key={entry.id}
+            onClick={() => read(entry.id)}>{entry.question}
+            <span>{entry.created_at.slice(0, 10)} <ChevronRight size={16}/></span>
+          </button>)}
+        </>}
+      </section>}
+      {page === 'Sandbox' && <section className="secondary">
+        <h1>Sandbox</h1><p>Simulations are planned for a later phase. No environments are available yet.</p>
+      </section>}
+    </main>
+    <dialog ref={settings} className="panel" aria-label="Provider settings">
+      <div className="row"><h2>Provider settings</h2>
+        <button onClick={() => settings.current?.close()} aria-label="Close"><X size={20}/></button>
+      </div>
+      <p>API {online.toLowerCase()}</p>
+      {missing && (missing.length ? <>
+        <p>Research needs {missing.join(' and ')}.</p>
+        <p>Copy .env.example to .env in the project folder, add the missing keys and restart FastAPI.</p>
+      </> : <p>Both keys are configured. Research requests test provider access.</p>)}
+      <p>Web search uses Tavily. Explanations use the chat completions endpoint configured on your server.</p>
+      <button className="back" onClick={refresh}>Refresh status</button>
+    </dialog>
+  </>
+}
+
+createRoot(document.getElementById('root')!).render(<App />)
