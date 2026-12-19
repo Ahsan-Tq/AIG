@@ -1,0 +1,15 @@
+# Seven-day delivery plan
+
+The scope is one local agent, one research path and one small repeatable simulation. Each day ends with a demonstrable result.
+
+| Day | Milestone | Acceptance check |
+| --- | --- | --- |
+| 1 | Phase 1 foundation | Build the app, test acquisition and restart, reject missing credentials. Live provider verification needs keys. |
+| 2 | Validate real research and add recall | Check live sources manually. A repeated question can reuse a stored answer with its citations and skip network calls. |
+| 3 | Build a concept graph | Extract a small set of evidence-linked concepts. Rebuild NetworkX edges from SQLite after restart. |
+| 4 | Apply memory to related questions | Retrieve relevant prior entries, show provenance and request new evidence for gaps. Keep contradictory claims visible. |
+| 5 | Implement one Sandbox task | Use an explicit rule learned from evidence to choose a move in a small deterministic environment. Record the decision. |
+| 6 | Evaluate and harden | Replay a fixed set with memory disabled and enabled. Check decisions, citation support, provider failures and latency. |
+| 7 | Package and rehearse | Reproduce installation from a clean checkout. Prepare a short demo, limitations, results and AI disclosure. |
+
+If time is tight, keep exact-match recall, a small hand-reviewed concept vocabulary and one environment. Defer broad autonomous exploration and graph visualization. Keep live results separate from labeled fixtures.
