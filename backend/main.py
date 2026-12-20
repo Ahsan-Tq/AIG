@@ -1,3 +1,4 @@
+import logging
 import os
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .providers import configured_providers
 from .research import respond
+from .semantic import EmbeddingUnavailable, Memory, encode
 from .store import Store
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,16 +25,23 @@ class Question(BaseModel):
 def settings():
     # Read a fresh snapshot per startup. Never copy file secrets into os.environ.
     local = dotenv_values(ROOT / ".env", encoding="utf-8-sig", interpolate=False)
-    names = ("AIG_DB", "LLM_API_KEY", "LLM_MODEL", "LLM_BASE_URL", "TAVILY_API_KEY", "TAVILY_URL")
+    names = ("AIG_DB", "AIG_SIMILARITY_THRESHOLD", "LLM_API_KEY", "LLM_MODEL",
+             "LLM_BASE_URL", "TAVILY_API_KEY", "TAVILY_URL")
     return {
         name: os.getenv(name, "").strip() or (local.get(name) or "").strip()
         for name in names
     }
 
 
-def create_app(db_path: Path | None = None, providers=None):
+def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
     config = settings()
     store = Store(db_path or ROOT / (config["AIG_DB"] or "data/aig.sqlite3"))
+    memory = Memory(store, float(config["AIG_SIMILARITY_THRESHOLD"] or "0.55"), encoder)
+    try:
+        memory.backfill()
+    except EmbeddingUnavailable:
+        logging.getLogger(__name__).warning("Install the local MiniLM model and restart to index memory.")
+        memory = None
     app = FastAPI(title="AIG")
     search, model, missing = providers or configured_providers(config)
 
@@ -44,11 +53,21 @@ def create_app(db_path: Path | None = None, providers=None):
     def investigate(body: Question):
         # Resolve the local result in FastAPI's worker thread before committing HTTP headers.
         saved = None if body.force_research else store.recall(body.question)
+        compare = not body.force_research and saved is None and store.has_entries()
+        matches = None
         if saved is None and missing:
-            reason = "New research requested." if body.force_research else "No matching knowledge found."
-            raise HTTPException(503, f"{reason} Set {', '.join(missing)} in .env and restart the backend.")
+            # Only preflight ranking when needed to decide whether HTTP 503 applies.
+            if compare and memory:
+                try:
+                    matches = memory.rank(body.question)
+                except EmbeddingUnavailable:
+                    raise HTTPException(503, "Install the local MiniLM model and restart AIG.") from None
+            if not matches or ("LLM_API_KEY" in missing and not any(m.equivalent for m in matches)):
+                reason = "New research requested." if body.force_research else "No directly reusable answer."
+                raise HTTPException(503, f"{reason} Set {', '.join(missing)} in .env and restart the backend.")
         return StreamingResponse(
-            respond(body.question, store, search, model, saved, body.force_research),
+            respond(body.question, store, None if "TAVILY_API_KEY" in missing else search, model,
+                    saved, body.force_research, memory, compare, matches),
             media_type="application/x-ndjson",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )

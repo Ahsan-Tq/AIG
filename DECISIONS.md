@@ -1,5 +1,15 @@
 # AIG decisions
 
+## Phase 2B semantic memory
+
+Exact lookup remains first. A separate SQLite table holds two normalized 384-dimensional little-endian float32 vectors per entry, one for the question and one for the answer with citation numbers removed. A pinned all-MiniLM-L6-v2 model runs offline on CPU. The index key includes the model revision and preprocessing version. Startup backfills missing pairs in batches of 16. Old entries, including older versions of the same question, remain unchanged. Installation is explicit to keep network traffic out of model loading.
+
+For this small library, a linear scan avoids a vector service. Compare the query against both vectors, use the higher cosine, keep the newest version per normalized question and return the best three above or at the configured cutoff. Newer IDs break ties. The default 0.55 is a starting point for local experiments. Direct reuse also requires a question cosine of at least 0.75 and the same subject and intent under narrow English rewrite rules. Lowering the candidate cutoff cannot weaken that minimum. MiniLM truncates long inputs, so details late in an answer can be missed.
+
+For other matches, take up to five distinct cited excerpts in rotation across candidates. The configured language model sees these untrusted excerpts and the new question. Prior generated prose is excluded. The model must answer the whole question with citations or return INSUFFICIENT. Only that explicit gap, an empty pool or a forced refresh warrants a web search. Provider errors and malformed drafts never trigger a search on their own. After a gap, require a citation to additional evidence. Allow one correction across the entire request.
+
+Number evidence within the current request. Each reused reference retains its original URL, excerpt, entry ID and source number through a separate lineage table, even across multiple generations. Determine the result label from the evidence actually cited. Citation validation checks reference integrity. Coverage and factual support still depend on model judgment and human review.
+
 ## Phase 2 recall
 
 The local SQLite file is the source of truth. A deterministic SQLite function case-folds the question, normalizes Unicode to NFC, collapses whitespace and trims trailing sentence punctuation. Internal operators, accents and word order remain significant. This makes ordinary repeats predictable and keeps “C” and “C++” separate. It cannot infer paraphrases.

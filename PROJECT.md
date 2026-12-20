@@ -15,12 +15,12 @@ The language model brings prior training. The empty starting state refers to the
 5. Retrieve what is relevant to the next problem. Explain which knowledge influenced the answer or action.
 6. Compare the outcome with an empty-memory baseline and record failures.
 
-## Phase 2 boundary
+## Phase 2B boundary
 
-A user initiates each question. AIG checks SQLite for an exact normalized match first. Recall reads the latest stored version with its original citations. A miss or explicit refresh uses the web pipeline, which validates citation references and saves the result in one transaction. Each successful research run adds one entry. Recall leaves counts unchanged. The source count deduplicates exact URLs.
+A user initiates each question. AIG checks SQLite for a normalized repeat first, then ranks saved questions and answers locally. Direct recall uses an existing answer with its original citations and leaves counts unchanged. A related question can produce a new answer from saved excerpts. When coverage is insufficient, AIG searches for additional evidence. Explicit refresh goes straight to web research. AIG validates citations and saves each new explanation with its cited evidence, source lineage and available embeddings in a single transaction. The source count deduplicates exact URLs.
 
-NetworkX currently relates entries to sources. Autonomous topic selection, concept edges, recall across paraphrases, conflict resolution and Sandbox behavior are future work.
+NetworkX currently relates entries to sources. Autonomous topic selection, concept edges, conflict resolution and Sandbox behavior are future work.
 
 ## Demonstration target
 
-Begin with a fresh database and ask a narrow question. Inspect the evidence and show the record survives a restart. In later phases, ask a follow-up and trace which prior evidence was reused. Run the same small deterministic task with and without that evidence. Compare correct choices, search calls and citations supported by their excerpts. Report failures alongside successes.
+Begin with a fresh database and ask a narrow question. Inspect the evidence and show the record survives a restart. Ask a follow-up and trace which prior evidence was reused. In later phases, run the same small deterministic task with and without that evidence. Compare correct choices, search calls and citations supported by their excerpts. Report failures alongside successes.

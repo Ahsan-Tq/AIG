@@ -31,6 +31,7 @@ function App() {
   const [loadError, setLoadError] = useState(false)
   const settings = useRef<HTMLDialogElement>(null)
   const field = useRef<HTMLInputElement>(null)
+  const submitted = useRef('')
   const selection = useRef(0)
 
   async function refresh() {
@@ -55,6 +56,7 @@ function App() {
 
   async function submit(text: string, forceResearch = false) {
     if (busy || !text.trim()) return
+    submitted.current = text.trim()
     setBusy(true)
     setEvents([])
     try {
@@ -137,7 +139,8 @@ function App() {
           <Feed busy={busy} events={events}/>
           <Counter library={library} open={() => navigate('Knowledge')}/>
         </div>
-        {result?.entry && <Response entry={result.entry} origin={result.origin} busy={busy} onResearch={researchAgain}/>}
+        {result?.entry && <Response entry={result.entry} origin={result.origin} busy={busy}
+          onResearch={() => researchAgain(submitted.current)}/>}
         {!!events.length && !busy && <button className="reset" onClick={() => {
           setQuestion(''); setEvents([]); field.current?.focus()
         }}>New question <ArrowRight size={16}/></button>}
@@ -168,7 +171,8 @@ function App() {
       {missing && (missing.length ? <>
         <p>Saved answers are available locally. New research needs {missing.join(' and ')}.</p>
         <p>Add the missing keys to the project .env and restart FastAPI.</p>
-      </> : <p>Both keys are configured. Only new web research tests provider access.</p>)}
+      </> : <p>Both keys are configured. Provider access is checked when used.</p>)}
+      <p>Exact and equivalent answers are local. Related questions may send saved excerpts to the language model.</p>
       <p>Web search uses Tavily. Explanations use the chat completions endpoint configured on your server.</p>
       <button className="back" onClick={refresh}>Refresh status</button>
     </dialog>

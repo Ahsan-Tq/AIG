@@ -8,8 +8,15 @@ type ResponseProps = {
   onResearch: (question: string) => void
 }
 
+const labels = {
+  memory: 'Recalled from memory',
+  synthesis: 'From saved evidence',
+  hybrid: 'Memory + new research',
+  research: 'New research',
+}
+
 export function Response({ entry, origin, busy, onResearch }: ResponseProps) {
-  const label = origin === 'memory' ? 'Recalled from memory' : origin === 'research' ? 'New research' : 'Saved answer'
+  const label = origin ? labels[origin] : 'Saved answer'
   return <article className="panel answer">
     <div className="row mb-4 flex-wrap gap-3">
       <span className="badge">{label} · {entry.created_at.slice(0, 10)}</span>
@@ -27,6 +34,7 @@ export function Response({ entry, origin, busy, onResearch }: ResponseProps) {
     <h3>Cited sources</h3>
     {entry.sources.map(source => <details key={source.number}>
       <summary>[{source.number}] {source.title}</summary>
+      {source.original_entry && <p>From entry #{source.original_entry}, source [{source.original_number}]</p>}
       <p>{source.excerpt}</p>
       <a href={source.url} target="_blank" rel="noopener noreferrer">
         {new URL(source.url).hostname} <ExternalLink size={13} className="inline" />
@@ -43,11 +51,11 @@ export function Feed({ events, busy }: { events: Progress[]; busy: boolean }) {
     </div>
     <div className="feed" role="log" aria-label="Research events">
       {!events.length && <p><ChevronRight />Waiting for a question<span className="cursor" /></p>}
-      {events.map(({ stage, message }, i) => {
+      {events.map(({ stage, message, score, entry_id }, i) => {
         const active = busy && i === events.length - 1
         return <p key={i} className={stage === 'error' ? 'warning' : ''}>
           {stage === 'error' ? <X /> : active ? <LoaderCircle className="animate-spin"/> : <Check />}
-          {message}
+          {score === undefined ? message : `#${entry_id} · ${score.toFixed(3)} cosine · ${message}`}
         </p>
       })}
     </div>

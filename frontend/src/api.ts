@@ -2,9 +2,16 @@ export type Summary = { id: number; question: string; created_at: string }
 export type Library = { count: number; unique_sources: number; entries: Summary[] }
 export type Entry = Summary & {
   answer: string
-  sources: { number: number; url: string; title: string; excerpt: string }[]
+  sources: {
+    number: number; url: string; title: string; excerpt: string
+    original_entry?: number; original_number?: number
+  }[]
 }
-export type Progress = { stage: string; message: string; entry?: Entry; origin?: 'memory' | 'research' }
+export type Progress = {
+  stage: string; message: string; entry?: Entry
+  origin?: 'memory' | 'synthesis' | 'hybrid' | 'research'
+  score?: number; entry_id?: number
+}
 
 export async function get<T>(path: string): Promise<T> {
   const response = await fetch('/api/' + path)

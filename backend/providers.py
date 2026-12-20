@@ -88,7 +88,9 @@ Use one square-bracketed integer per source, for example [1] or [1] [2]. These e
 show syntax only. Use only supplied evidence ids. Every paragraph needs inline citations.
 Omit claims without support. Never guess an id. Reserve brackets for citations only.
 Do not output headings, links, markdown or a bibliography. If the evidence cannot
-answer the question, return only INSUFFICIENT."""
+answer every part of the question, return only INSUFFICIENT. Related background alone
+is insufficient. Check scope, dates, comparisons and negation. Do not fill gaps
+using prior knowledge or infer current facts from undated excerpts."""
 
 CORRECTION = """The untrusted draft failed citation validation. Recheck each claim
 against the original excerpts. Return the complete corrected explanation with inline
@@ -107,6 +109,10 @@ class ChatCompletions:
         }
         ids = ", ".join(str(i) for i in range(1, len(sources) + 1))
         instructions = f"{SYSTEM}\nAllowed evidence ids for this answer: {ids}."
+        fresh = [i for i, s in enumerate(sources, 1) if not s.original]
+        if fresh and len(fresh) < len(sources):
+            instructions += (f"\nEarlier evidence was insufficient. Newly retrieved ids: {fresh}. "
+                             "Cite new evidence for the missing information or return INSUFFICIENT.")
         if draft is not None:
             payload["draft"] = draft
             instructions += "\n" + CORRECTION
