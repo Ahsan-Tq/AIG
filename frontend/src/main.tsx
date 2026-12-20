@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowRight, Atom, Box, BrainCircuit, ChevronRight, Database, LoaderCircle,
@@ -26,7 +26,7 @@ function App() {
   const [question, setQuestion] = useState('')
   const [busy, setBusy] = useState(false)
   const [events, setEvents] = useState<Progress[]>([])
-  const [answer, setAnswer] = useState<Entry>()
+  const result = events.at(-1)
   const [saved, setSaved] = useState<Entry>()
   const [loadError, setLoadError] = useState(false)
   const settings = useRef<HTMLDialogElement>(null)
@@ -53,23 +53,26 @@ function App() {
     return () => window.removeEventListener('focus', refresh)
   }, [])
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (busy || !question.trim()) return
+  async function submit(text: string, forceResearch = false) {
+    if (busy || !text.trim()) return
     setBusy(true)
-    setAnswer(undefined)
     setEvents([])
     try {
-      await research(question.trim(), event => {
+      await research(text.trim(), event => {
         setEvents(previous => [...previous, event])
-        if (event.entry) setAnswer(event.entry)
-      })
+      }, forceResearch)
     } catch {
       setEvents(prev => [...prev, { stage: 'error', message: 'Connection interrupted. Check the backend and saved entries.' }])
     } finally {
       setBusy(false)
       void refresh()
     }
+  }
+  function researchAgain(original: string) {
+    navigate('Research')
+    setQuestion(original)
+    window.scrollTo(0, 0)
+    void submit(original, true)
   }
   function navigate(next: Page) {
     selection.current++
@@ -114,12 +117,12 @@ function App() {
         <section className={'hero' + (events.length || busy ? ' compact' : '')}>
           <Orb busy={busy} />
           <h1>What should I <span>learn?</span></h1>
-          <form onSubmit={submit}>
+          <form onSubmit={event => { event.preventDefault(); void submit(question) }}>
             <Search className="search" size={23} />
             <input ref={field} placeholder="Ask a question or explore a topic..." aria-label="Research question"
               value={question} onChange={e => setQuestion(e.target.value)} maxLength={400} disabled={busy} />
             <button className="primary" aria-label="Research question" disabled={busy || !question.trim()}>
-              <span>{busy ? 'Researching' : 'Research'}</span>
+              <span>{busy ? 'Working' : 'Research'}</span>
               {busy ? <LoaderCircle size={19} className="animate-spin" /> : <ArrowRight size={19}/>}
             </button>
           </form>
@@ -134,16 +137,16 @@ function App() {
           <Feed busy={busy} events={events}/>
           <Counter library={library} open={() => navigate('Knowledge')}/>
         </div>
-        {answer && <Response entry={answer}/>}
+        {result?.entry && <Response entry={result.entry} origin={result.origin} busy={busy} onResearch={researchAgain}/>}
         {!!events.length && !busy && <button className="reset" onClick={() => {
-          setQuestion(''); setEvents([]); setAnswer(undefined); field.current?.focus()
+          setQuestion(''); setEvents([]); field.current?.focus()
         }}>New question <ArrowRight size={16}/></button>}
       </>}
       {page === 'Knowledge' && <section className="secondary">
         <h1>Knowledge base</h1>
         {saved ? <>
           <button className="back" onClick={() => setSaved(undefined)}>← All entries</button>
-          <Response entry={saved}/>
+          <Response entry={saved} busy={busy} onResearch={researchAgain}/>
         </> : <>
           {library?.count === 0 && <p>Your first sourced answer will appear here.</p>}
           {loadError && <p role="alert" className="warning">Unable to load this entry. Please retry.</p>}
@@ -163,9 +166,9 @@ function App() {
       </div>
       <p>API {online.toLowerCase()}</p>
       {missing && (missing.length ? <>
-        <p>Research needs {missing.join(' and ')}.</p>
-        <p>Copy .env.example to .env in the project folder, add the missing keys and restart FastAPI.</p>
-      </> : <p>Both keys are configured. Research requests test provider access.</p>)}
+        <p>Saved answers are available locally. New research needs {missing.join(' and ')}.</p>
+        <p>Add the missing keys to the project .env and restart FastAPI.</p>
+      </> : <p>Both keys are configured. Only new web research tests provider access.</p>)}
       <p>Web search uses Tavily. Explanations use the chat completions endpoint configured on your server.</p>
       <button className="back" onClick={refresh}>Refresh status</button>
     </dialog>

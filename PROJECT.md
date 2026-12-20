@@ -15,11 +15,11 @@ The language model brings prior training. The empty starting state refers to the
 5. Retrieve what is relevant to the next problem. Explain which knowledge influenced the answer or action.
 6. Compare the outcome with an empty-memory baseline and record failures.
 
-## Phase 1 boundary
+## Phase 2 boundary
 
-A user initiates each question. AIG retrieves web excerpts, generates a cited answer, validates citation references and saves the result in one transaction. Knowledge lets the user inspect those records. Each successful run adds one entry, even for a repeated question. The source count deduplicates exact URLs. Neither metric measures truth or intelligence.
+A user initiates each question. AIG checks SQLite for an exact normalized match first. Recall reads the latest stored version with its original citations. A miss or explicit refresh uses the web pipeline, which validates citation references and saves the result in one transaction. Each successful research run adds one entry. Recall leaves counts unchanged. The source count deduplicates exact URLs.
 
-NetworkX currently relates entries to sources. Autonomous topic selection, concept edges, retrieval for new answers, conflict resolution and Sandbox behavior are future work.
+NetworkX currently relates entries to sources. Autonomous topic selection, concept edges, recall across paraphrases, conflict resolution and Sandbox behavior are future work.
 
 ## Demonstration target
 

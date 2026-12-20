@@ -4,7 +4,7 @@ export type Entry = Summary & {
   answer: string
   sources: { number: number; url: string; title: string; excerpt: string }[]
 }
-export type Progress = { stage: string; message: string; entry?: Entry }
+export type Progress = { stage: string; message: string; entry?: Entry; origin?: 'memory' | 'research' }
 
 export async function get<T>(path: string): Promise<T> {
   const response = await fetch('/api/' + path)
@@ -12,11 +12,11 @@ export async function get<T>(path: string): Promise<T> {
   return response.json()
 }
 
-export async function research(question: string, receive: (event: Progress) => void) {
+export async function research(question: string, receive: (event: Progress) => void, forceResearch = false) {
   const response = await fetch('/api/research', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question }),
+    body: JSON.stringify({ question, force_research: forceResearch }),
   })
   if (!response.ok || !response.body) {
     const error = await response.json().catch(() => null)

@@ -5,7 +5,7 @@ The scope is one local agent, one research path and one small repeatable simulat
 | Day | Milestone | Acceptance check |
 | --- | --- | --- |
 | 1 | Phase 1 foundation | Build the app, test acquisition and restart, reject missing credentials. Live provider verification needs keys. |
-| 2 | Validate real research and add recall | Check live sources manually. A repeated question can reuse a stored answer with its citations and skip network calls. |
+| 2 | Persistent memory and recall (implemented) | Normalized repeats reuse the latest answer and citations without provider requests. Explicit refresh keeps history. |
 | 3 | Build a concept graph | Extract a small set of evidence-linked concepts. Rebuild NetworkX edges from SQLite after restart. |
 | 4 | Apply memory to related questions | Retrieve relevant prior entries, show provenance and request new evidence for gaps. Keep contradictory claims visible. |
 | 5 | Implement one Sandbox task | Use an explicit rule learned from evidence to choose a move in a small deterministic environment. Record the decision. |

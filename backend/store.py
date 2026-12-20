@@ -1,9 +1,17 @@
 import sqlite3
+import unicodedata
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
 import networkx as nx
+
+
+def question_key(text: str) -> str:
+    """Preserve internal punctuation and operators such as C++ and C#."""
+    folded = unicodedata.normalize("NFC", text.casefold())
+    compact = " ".join(folded.split())
+    return compact.rstrip(" ?!.？。！") or compact
 
 
 @dataclass(frozen=True)
@@ -66,6 +74,16 @@ class Store:
     def get(self, entry_id: int):
         with closing(self.connect()) as db:
             return self._entry(db, entry_id)
+
+    def recall(self, question: str) -> dict | None:
+        # Compare original questions on read so pre-Phase 2 rows need no migration.
+        with closing(self.connect()) as db:
+            db.create_function("question_key", 1, question_key, deterministic=True)
+            row = db.execute(
+                "SELECT id FROM entries WHERE question_key(question) = ? ORDER BY id DESC LIMIT 1",
+                (question_key(question),),
+            ).fetchone()
+            return self._entry(db, row["id"]) if row else None
 
     def library(self):
         # Project provenance from the durable rows, keeping full answers out of the list.
