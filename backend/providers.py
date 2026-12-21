@@ -1,11 +1,13 @@
 """Provider adapters. Keep credentials and HTTP errors out of the event stream."""
 
 import json
+from dataclasses import dataclass
 from typing import Protocol
 from urllib.parse import urlsplit
 
 import httpx
 
+from .graph import EXTRACTION
 from .store import Source
 
 
@@ -17,8 +19,23 @@ class SearchProvider(Protocol):
     async def search(self, question: str) -> list[Source]: ...
 
 
+@dataclass
+class Explanation:
+    text: str
+    claims: list | None
+
+
+def parse_claims(raw):
+    try:
+        items = json.loads(raw)
+        return items if isinstance(items, list) and len(items) <= 12 else None
+    except (ValueError, RecursionError):
+        return None
+
+
 class LanguageModel(Protocol):
-    async def explain(self, question: str, sources: list[Source], *, draft: str | None = None) -> str: ...
+    async def explain(self, question: str, sources: list[Source], *, draft: str | None = None) -> str | Explanation: ...
+    async def extract(self, evidence: list[dict]) -> list | None: ...
 
 
 async def post(url, key, body, label):
@@ -116,6 +133,20 @@ class ChatCompletions:
         if draft is not None:
             payload["draft"] = draft
             instructions += "\n" + CORRECTION
+        instructions += ("\nAfter the final cited paragraph, append a line containing exactly AIG_GRAPH "
+                         "and on the next line a JSON array. This separate metadata section is exempt "
+                         "from the paragraph and bracket rules. Only use ids cited in your answer. "
+                         "For INSUFFICIENT omit the metadata entirely. " + EXTRACTION)
+        raw = await self._complete(instructions, payload)
+        text, marker, metadata = raw.partition("\nAIG_GRAPH")
+        if not marker:
+            return raw
+        return Explanation(text.strip(), parse_claims(metadata))
+
+    async def extract(self, evidence):
+        return parse_claims(await self._complete(EXTRACTION, {"evidence": evidence}))
+
+    async def _complete(self, instructions, payload):
         data = await post(self.url, self.key, {
             "model": self.model,
             "messages": [

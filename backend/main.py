@@ -1,14 +1,18 @@
+import asyncio
 import logging
 import os
 from pathlib import Path
+from typing import Literal
 
 from dotenv import dotenv_values
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from .providers import configured_providers
+from .graph import KnowledgeGraph, evidence_for, index_claims
+from .providers import ResearchError, configured_providers
 from .research import respond
 from .semantic import EmbeddingUnavailable, Memory, encode
 from .store import Store
@@ -42,6 +46,8 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
     except EmbeddingUnavailable:
         logging.getLogger(__name__).warning("Install the local MiniLM model and restart to index memory.")
         memory = None
+    graph = KnowledgeGraph(store)
+    backfill_lock = asyncio.Lock()
     app = FastAPI(title="AIG")
     search, model, missing = providers or configured_providers(config)
 
@@ -82,6 +88,44 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
         if result is None:
             raise HTTPException(404, "Entry not found.")
         return result
+
+    @app.get("/api/graph")
+    def overview():
+        return graph.overview()
+
+    @app.get("/api/graph/concepts/{concept_id}")
+    def neighborhood(concept_id: int, depth: int = Query(2, ge=1, le=3),
+                     direction: Literal["in", "out", "both"] = "both"):
+        result = graph.neighborhood(concept_id, depth, direction)
+        if result is None:
+            raise HTTPException(404, "Concept not found.")
+        return result
+
+    @app.post("/api/graph/backfill")
+    async def backfill(limit: int = Query(3, ge=1, le=3)):
+        if backfill_lock.locked():
+            raise HTTPException(409, "Graph indexing is already running.")
+        async with backfill_lock:
+            entries = await run_in_threadpool(store.pending_graph, limit)
+            if not entries:
+                return {"reviewed": 0, "claims": 0}
+            if "LLM_API_KEY" in missing:
+                raise HTTPException(503, "Set LLM_API_KEY and restart AIG to index saved evidence.")
+            # Dense, batch-local IDs keep identical citation numbers in different entries isolated.
+            evidence = {}
+            for entry in entries:
+                for source in entry["sources"][:5]:
+                    reference, excerpt = evidence_for(entry, source)
+                    evidence[len(evidence) + 1] = (reference, excerpt)
+            payload = [{"id": i, "excerpt": text[:1000]} for i, (_, text) in evidence.items()]
+            try:
+                proposed = await model.extract(payload) if payload else []
+                count = await run_in_threadpool(index_claims, store, entries, evidence, proposed)
+            except ResearchError as exc:
+                raise HTTPException(502, str(exc)) from None
+            except ValueError:
+                raise HTTPException(502, "Could not verify the graph response. Entries remain pending.") from None
+            return {"reviewed": len(entries), "claims": count}
 
     dist = ROOT / "frontend" / "dist"
     if dist.is_dir():

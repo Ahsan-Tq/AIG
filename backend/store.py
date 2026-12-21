@@ -58,6 +58,31 @@ class Store:
                     FOREIGN KEY (entry_id, number) REFERENCES sources(entry_id, number),
                     FOREIGN KEY (original_entry, original_number) REFERENCES sources(entry_id, number)
                 );
+                CREATE TABLE IF NOT EXISTS concepts (
+                    id INTEGER PRIMARY KEY,
+                    canonical TEXT NOT NULL UNIQUE,
+                    name TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS relationships (
+                    id INTEGER PRIMARY KEY,
+                    subject INTEGER NOT NULL REFERENCES concepts(id),
+                    predicate TEXT NOT NULL,
+                    object INTEGER NOT NULL REFERENCES concepts(id),
+                    negated INTEGER NOT NULL CHECK(negated IN (0, 1)),
+                    CHECK(subject != object),
+                    UNIQUE(subject, predicate, object, negated)
+                );
+                CREATE TABLE IF NOT EXISTS relationship_evidence (
+                    relationship_id INTEGER NOT NULL REFERENCES relationships(id),
+                    entry_id INTEGER NOT NULL,
+                    number INTEGER NOT NULL,
+                    quote TEXT NOT NULL,
+                    PRIMARY KEY (relationship_id, entry_id, number, quote),
+                    FOREIGN KEY (entry_id, number) REFERENCES sources(entry_id, number)
+                );
+                CREATE TABLE IF NOT EXISTS graph_reviews (
+                    entry_id INTEGER PRIMARY KEY REFERENCES entries(id)
+                );
             """)
 
     def connect(self):
@@ -149,3 +174,52 @@ class Store:
                 "unique_sources": sum(isinstance(n, str) for n in graph),
                 "entries": [dict(e) for e in entries],
             }
+
+    def pending_graph(self, limit):
+        with closing(self.connect()) as db:
+            rows = db.execute("""
+                SELECT id FROM entries LEFT JOIN graph_reviews ON entry_id=id
+                WHERE entry_id IS NULL ORDER BY id LIMIT ?
+            """, (limit,)).fetchall()
+            return [self._entry(db, row["id"]) for row in rows]
+
+    def save_relationships(self, reviewed, claims):
+        """Append verified claims, original evidence and review markers atomically."""
+        with closing(self.connect()) as db, db:
+            for claim in claims:
+                nodes = []
+                for key, name in (claim.subject, claim.object):
+                    db.execute("INSERT OR IGNORE INTO concepts(canonical,name) VALUES (?,?)", (key, name))
+                    nodes.append(db.execute("SELECT id FROM concepts WHERE canonical=?", (key,)).fetchone()[0])
+                values = (nodes[0], claim.predicate, nodes[1], claim.negated)
+                db.execute("""
+                    INSERT INTO relationships(subject,predicate,object,negated) VALUES (?,?,?,?)
+                    ON CONFLICT(subject,predicate,object,negated) DO NOTHING
+                """, values)
+                edge = db.execute("""
+                    SELECT id FROM relationships WHERE subject=? AND predicate=? AND object=? AND negated=?
+                """, values).fetchone()[0]
+                db.execute("""
+                    INSERT INTO relationship_evidence VALUES (?,?,?,?) ON CONFLICT DO NOTHING
+                """, (edge, *claim.reference, claim.quote))
+            db.executemany("INSERT OR IGNORE INTO graph_reviews VALUES (?)", [(i,) for i in reviewed])
+
+    def graph_delta(self, after):
+        with closing(self.connect()) as db:
+            db.execute("BEGIN")
+            rows = db.execute("""
+                SELECT r.*, s.name AS subject_name, o.name AS object_name
+                FROM relationships r JOIN concepts s ON s.id=r.subject JOIN concepts o ON o.id=r.object
+                WHERE r.id>? ORDER BY r.id
+            """, (after,)).fetchall()
+            pending = db.execute("SELECT (SELECT count(*) FROM entries) - (SELECT count(*) FROM graph_reviews)")
+            return rows, pending.fetchone()[0]
+
+    def concept_evidence(self, concept):
+        with closing(self.connect()) as db:
+            return [dict(row) for row in db.execute("""
+                SELECT relationship_id, e.entry_id, e.number, quote, title, url, excerpt
+                FROM relationship_evidence e JOIN sources USING(entry_id,number)
+                JOIN relationships r ON r.id=relationship_id
+                WHERE r.subject=? OR r.object=? ORDER BY relationship_id, e.entry_id, e.number
+            """, (concept, concept))]

@@ -5,7 +5,8 @@ from itertools import zip_longest
 
 from fastapi.concurrency import run_in_threadpool
 
-from .providers import LanguageModel, ResearchError, SearchProvider
+from .graph import evidence_for, index_claims
+from .providers import Explanation, LanguageModel, ResearchError, SearchProvider
 from .semantic import EmbeddingUnavailable, Match, Memory
 from .store import Source, Store
 
@@ -135,7 +136,8 @@ async def research(question, store, search, model, memory, sources):
             sources = sources + additional
             searched, need_web = True, False
             yield event("explain", "Writing a sourced explanation")
-        answer = await model.explain(question, sources, draft=draft)
+        response = await model.explain(question, sources, draft=draft)
+        answer = response.text if isinstance(response, Explanation) else response
         if re.match(r"^INSUFFICIENT\b", answer, re.I):
             if not searched and answer.strip().upper() == "INSUFFICIENT":
                 yield event("gap", "Saved excerpts do not cover the full question")
@@ -166,4 +168,13 @@ async def research(question, store, search, model, memory, sources):
     except EmbeddingUnavailable:
         yield event("deferred", "MiniLM unavailable. Install it and restart to index this answer.")
     entry = await run_in_threadpool(store.save, question, answer, cited, vectors)
+    # The answer is durable before graph work. Never discard it or retry the LLM
+    # when a metadata section is absent, malformed or unsupported.
+    if isinstance(response, Explanation):
+        evidence = {s["number"]: evidence_for(entry, s) for s in entry["sources"]}
+        try:
+            count = await run_in_threadpool(index_claims, store, [entry], evidence, response.claims)
+            yield event("graph", f"Verified {count} graph claim(s) against cited excerpts")
+        except (ValueError, sqlite3.Error):
+            yield event("deferred", "Answer saved. Graph extraction deferred to Knowledge.")
     yield event("complete", "Saved to knowledge", origin=origin, entry=entry)
