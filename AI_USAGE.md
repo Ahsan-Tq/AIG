@@ -1,17 +1,29 @@
-# AI assistance disclosure
+# AI assistance and evaluation
 
-The project owner supplied the vision, stack, seven-day target, Phase 1 requirements and design direction. OpenAI Codex generated the initial backend, frontend, tests, documentation, logo and procedural particle animation, and ran local build and verification steps.
+## Development assistance
 
-## Verification boundary
+The project owner supplied the university project goal, scope, stack, seven-day target and design direction. OpenAI Codex assisted with implementation, documentation, tests and local verification.
 
-Codex implemented Phase 2B retrieval, evidence reuse, source tracking, interface updates and tests. The pinned local MiniLM model was evaluated on three synthetic entries and ten labeled questions. Three equivalent queries, four related queries and three unrelated queries matched their expected classifications at the default cutoff. This small development set does not establish general accuracy. Browser tests used the real local model and scripted Groq and Tavily substitutes with outbound provider HTTP blocked. Exact and equivalent repeats made zero provider calls. Synthesis from saved excerpts used one model call. Filling a gap used two model calls and one search. These checks exercise routing and provenance. They do not establish live Groq answer quality.
+- **Phase 1.** Codex generated the initial backend, frontend, provider adapters, SQLite storage, tests, logo and procedural particle animation.
+- **Phase 2A.** Codex implemented normalized recall, versioned refresh, configuration fixes, citation validation and correction, activity events and regression tests.
+- **Phase 2B.** Codex implemented local vector indexing, candidate ranking, conservative intent matching, evidence reuse, citation lineage, interface updates and tests.
+- **Documentation review.** Codex inspected the milestone commits, reran the suite and build, checked restart behavior and documented the implemented concepts and remaining work. This review changed documentation only.
 
-Codex implemented the Phase 2 SQLite lookup, activity events, origin labels, refresh controls and regression tests. Browser checks used the built React app against local FastAPI servers with outbound provider HTTP blocked. One temporary database exercised first research, normalized recall, forced refresh and latest-version recall. Another used a snapshot of existing knowledge with both keys disabled. The counters recorded zero search and model calls for recall. These checks measure reuse and preservation of citations, not the quality of the underlying answer.
+## AI during operation
 
-- Pytest exercises the HTTP adapters with controlled responses and uses temporary SQLite files. It checks events, validation, missing keys, provider failures, transaction rollback and persistence when the app is recreated.
-- Browser checks covered the real local API without credentials. A separate temporary server used clearly labeled test responses to exercise rendering, progress, citations and reopening an entry. These examples were isolated from the main database.
-- Live search and model quality have not been evaluated with paid or authenticated services. No generated research findings are presented as experimental evidence.
+The pinned all-MiniLM-L6-v2 model embeds questions and answers locally on CPU. AIG stores vectors and evidence in SQLite. No model weights are trained or updated. A direct recall uses neither hosted provider.
 
-## During use
+For a related question, the configured language model can receive the question and saved excerpts. When more information is needed, Tavily receives the question and the model receives numbered excerpts. A correction request may include the draft. The default chat endpoint is Groq with `openai/gpt-oss-120b`. The user should avoid submitting private material and check source support before relying on an explanation.
 
-A configured external model writes explanations from retrieved excerpts. The project owner should review source support, reproduce the tests, document further assistance and follow the course's submission rules. Record actual provider, model, inputs and outcomes for later experiments without recording secrets.
+## What was verified
+
+| Check | Evidence | Boundary |
+| --- | --- | --- |
+| Phase 2B review | 55 backend tests passed, zero failed. TypeScript and the Vite production build passed. One Starlette TestClient deprecation warning remains. | Tests use temporary SQLite files and mocked external providers. |
+| Real local retrieval | Three equivalent, four related and three unrelated cases matched their labels on three synthetic entries. | This development set is too small to estimate general accuracy. |
+| Restart during review | A temporary copy of an indexed database was reopened with provider access disabled. Exact and paraphrased questions returned identical saved records and citations with unchanged counts and zero provider calls. | This checks reuse and persistence. It does not grade the answer. |
+| Earlier browser verification | The built React app and local FastAPI server displayed direct recall, saved-evidence synthesis, hybrid research, citation lineage and explicit refresh. | External HTTP was blocked. Scripted providers exercised the new-research paths. |
+
+In the earlier browser fixtures, direct recall used zero provider calls, synthesis used one model call, and filling an evidence gap used two model calls and one search. These are example traces. A citation correction can add a model call.
+
+This review made no live Groq or Tavily requests. It did not assess hosted model accuracy, source reliability or billing status. The project owner should review AI-assisted work and follow the course's disclosure requirements. See [AI concepts](AI_CONCEPTS.md) for the tests and limitations of each capability.

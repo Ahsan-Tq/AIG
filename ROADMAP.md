@@ -1,16 +1,24 @@
-# Seven-day delivery plan
+# AIG roadmap
 
-The scope is one local agent, one research path and one small repeatable simulation. Each day ends with a demonstrable result.
+The original seven-day project plan is organized here by milestone. A completed milestone has running code and a repeatable check. The remaining milestones describe proposed work.
 
-| Day | Milestone | Acceptance check |
+## Completed
+
+| Milestone | Delivered | Evidence |
 | --- | --- | --- |
-| 1 | Phase 1 foundation | Build the app, test acquisition and restart, reject missing credentials. Live provider verification needs keys. |
-| 2 | Persistent memory and recall (implemented) | Normalized repeats reuse the latest answer and citations without provider requests. Explicit refresh keeps history. |
-| 2B | Semantic memory (implemented) | Rank local question and answer vectors, distinguish rewrites from related questions, reuse cited evidence and search for gaps. Verify recall and provenance after restart. |
-| 3 | Build a concept graph | Extract a small set of evidence-linked concepts. Rebuild NetworkX edges from SQLite after restart. |
-| 4 | Evaluate evidence conflicts | Review follow-up answers for contradictory claims and stale evidence. Keep disagreements visible. |
-| 5 | Implement one Sandbox task | Use an explicit rule learned from evidence to choose a move in a small deterministic environment. Record the decision. |
-| 6 | Evaluate and harden | Replay a fixed set with memory disabled and enabled. Check decisions, citation support, provider failures and latency. |
-| 7 | Package and rehearse | Reproduce installation from a clean checkout. Prepare a short demo, limitations, results and AI disclosure. |
+| Phase 1 — Research foundation | React workspace, streamed FastAPI research, provider adapters and transactional SQLite storage | Mocked acquisition, citation and rollback tests |
+| Phase 2A — Persistent memory | Normalized recall, offline reads, versioned refresh, citation correction and configuration fixes | Restart, unchanged counts, zero provider calls on repeats, invalid citation rejection and failed refresh tests |
+| Phase 2B — Semantic retrieval | Local MiniLM vectors, cosine ranking, narrow intent checks, saved-evidence synthesis and source lineage | Ten labeled retrieval cases, backfill and provenance tests, browser checks of match scores and answer origin |
 
-If time is tight, keep exact-match recall, a small hand-reviewed concept vocabulary and one environment. Defer broad autonomous exploration and graph visualization. Keep live results separate from labeled fixtures.
+The review ran 55 backend tests with no failures and a successful production build. Search and generation used test doubles. See the [changelog](CHANGELOG.md) and [AI concepts](AI_CONCEPTS.md) for implementation details and limits.
+
+## Planned
+
+| Milestone | Proposed work | Acceptance check |
+| --- | --- | --- |
+| Phase 3 — Evidence-linked concept graph | Define a small vocabulary of concepts and typed relationships. Store evidence for each edge. | Rebuild the same graph after restart. Follow an edge to its original excerpt and reject unsupported links. |
+| Evidence quality | Evaluate stale or conflicting sources and show unresolved disagreements. | Test a fixed set of conflicting claims and inspect supporting excerpts. |
+| Sandbox | Build one small deterministic task where a prior observation can affect a decision. | Compare runs with and without access to prior knowledge and explain each choice. |
+| Evaluation and delivery | Expand paraphrase and near-miss cases, measure latency and provider usage, and rehearse installation. | Reproduce results from a clean checkout and report failed cases alongside successes. |
+
+The current NetworkX graph only connects saved entries to source URLs. Concept visualization and autonomous topic selection remain future work. The Sandbox navigation item opens a placeholder.

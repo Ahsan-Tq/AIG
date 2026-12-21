@@ -10,15 +10,25 @@ For other matches, take up to five distinct cited excerpts in rotation across ca
 
 Number evidence within the current request. Each reused reference retains its original URL, excerpt, entry ID and source number through a separate lineage table, even across multiple generations. Determine the result label from the evidence actually cited. Citation validation checks reference integrity. Coverage and factual support still depend on model judgment and human review.
 
-## Phase 2 recall
+## Phase 2A persistent recall
 
 The local SQLite file is the source of truth. A deterministic SQLite function case-folds the question, normalizes Unicode to NFC, collapses whitespace and trims trailing sentence punctuation. Internal operators, accents and word order remain significant. This makes ordinary repeats predictable and keeps “C” and “C++” separate. It cannot infer paraphrases.
 
 The lookup searches in descending entry ID order and loads the first match through the same record reader as Knowledge. No migration, key backfill or global uniqueness constraint is needed, so older entries stay readable and explicit refreshes keep history. Lookup is linear in the worst case. A persisted index can be considered for larger libraries.
 
-The route checks memory before requiring credentials. It resolves the lookup in a worker thread before sending HTTP headers so that misses without credentials retain the existing 503 behavior. The streamed memory events report this lookup. A hit returns the stored record directly without calling either provider, revalidating old model output or writing a new row. A forced refresh skips the lookup. Only successful new research goes through the citation validator and save transaction.
+The route checks memory before requiring credentials. It resolves the lookup in a worker thread before sending HTTP headers so that misses without credentials retain the existing 503 behavior. The streamed memory events report this lookup. A hit returns the stored record directly without calling either provider, revalidating old model output or writing a new row. A forced refresh skips the lookup. Every newly generated answer, including one synthesized solely from saved excerpts, goes through the citation validator and save transaction.
 
-## Keep the runtime small
+## Report what the request actually did
+
+`memory` returns an existing record. `synthesis` saves a new answer using only prior evidence. After a web search, `hybrid` requires citations to both prior and fresh evidence. `research` means the answer cited only new evidence, even if the system considered older material first. The origin describes this request. The Knowledge view shows saved answers with their source lineage.
+
+The displayed score is the higher of question and answer similarities. Only question similarity can qualify a candidate for direct semantic recall, and it must meet the higher of the configured threshold and 0.75. This separation lets a matching passage contribute evidence without granting permission to reuse an entire answer.
+
+## Handle unavailable services
+
+If the model cache is unavailable, a normalized repeat can still succeed. When a semantic comparison is required and cannot run, the request stops. A successful initial search or forced refresh can save an answer while deferring its vectors to startup backfill. A missing provider identified before streaming produces HTTP 503. A missing search key discovered after synthesis reports an error in the stream. Quota failures stop the request.
+
+## Serve the local workspace
 
 FastAPI serves Vite's compiled React app and /api from one origin. A local demo needs one running process. Developers can use Vite's proxy for hot reload. The app assumes a trusted, single-user machine and has no authentication or tenant boundaries.
 
@@ -26,7 +36,9 @@ FastAPI serves Vite's compiled React app and /api from one origin. A local demo 
 
 SQLite owns the records. Entry IDs are integer graph nodes and URLs are string nodes. NetworkX builds a temporary graph from citation rows to count shared sources. Only cited excerpts are stored. Rebuilding avoids a second persistent store that can drift, at the cost of scanning all edges on each library request. Pagination and incremental indexing can follow if the library grows.
 
-The save transaction inserts the question, explanation and numbered excerpts together. A failed insert rolls back the entire entry.
+The save transaction inserts the question, explanation, numbered excerpts, any lineage references and available vector pair together. A failed insert rolls back the entire entry.
+
+The temporary graph has no concept nodes or typed semantic relationships. A future concept graph will need a separate definition of an edge and a way to verify the evidence behind it. See [AI concepts](AI_CONCEPTS.md).
 
 ## Stream observable work
 

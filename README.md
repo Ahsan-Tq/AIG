@@ -1,6 +1,17 @@
 # AIG — AI That Grows
 
-AIG is a local university AI Theory project. Phase 2B checks exact matches, then searches local semantic memory before searching the web. A fresh SQLite database contains zero entries. Each stored answer keeps its own numbered citations and excerpts.
+AIG is a university AI Theory project that answers questions from a growing SQLite library. It starts with zero saved entries. Research adds explanations and cited excerpts. The language and embedding models keep their original weights.
+
+**Phase 2B is implemented.** Phase 2A added normalized recall and versioned refresh. Phase 2B added local semantic retrieval, reuse of cited excerpts and follow-up research when evidence is missing. The user starts each request. Concept relationships, graph visualization, autonomous research and Sandbox simulations are planned.
+
+[AI concepts and tests](AI_CONCEPTS.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Architecture decisions](DECISIONS.md) · [AI disclosure](AI_USAGE.md)
+
+## How a question is answered
+
+1. FastAPI checks for a normalized repeat in SQLite. A hit skips embedding and provider calls.
+2. On a miss with saved entries, MiniLM ranks candidates locally. A close rewrite can reuse the answer when the question score and the intent rules both qualify.
+3. For a related question, Groq checks saved source excerpts first. If they are insufficient, AIG can search once with Tavily. A miss with no candidates or **Research again** starts with web search.
+4. AIG validates the citation numbers against the supplied excerpts before saving a new explanation. Expand the sources to check factual support yourself. Valid numbers alone cannot establish that a claim is true.
 
 ## Recall a question
 
@@ -19,7 +30,7 @@ Expand a reused source to see its original entry and citation number. Every newl
 
 ## Run locally
 
-Use Python 3.12 and Node.js 22.12+ or 24. Run these commands in PowerShell at the repository root. If the dependencies and build already exist, skip to the last command.
+Use Python 3.12 and Node.js 22.12+ or 24. Run these commands in PowerShell at the repository root. If the dependencies, model cache and build already exist, run the last command with the Python interpreter from that environment.
 
 ```powershell
 python -m venv .venv
@@ -56,6 +67,8 @@ Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpo
 
 ## Verify
 
+The Phase 2B review recorded **55 backend tests passed, 0 failed** and a successful production build. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
+
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 npm.cmd run build --prefix frontend
@@ -71,10 +84,10 @@ To verify in a browser without spending provider quota, use a question already i
 
 1. Record the entry count, source count and citation numbers. Restart the backend using the command above and reload the page.
 2. Submit the same question from Research with different capitalization or spacing. Expect “Knowledge found” and “Recalled from memory”, identical citations and unchanged counts.
-3. To verify without keys, start a separate local test instance from the repo root with the virtual environment active. This command uses the existing database and disables provider access for this process only. It leaves .env untouched.
+3. To verify without keys, start a separate local test instance from the repo root using the same virtual environment. This command uses the existing database and disables provider access for this process only. It leaves .env untouched.
 
 ```powershell
-python -c "import uvicorn; from backend.main import create_app; uvicorn.run(create_app(providers=(None,None,['LLM_API_KEY','TAVILY_API_KEY'])),host='127.0.0.1',port=8012)"
+.\.venv\Scripts\python.exe -c "import uvicorn; from backend.main import create_app; uvicorn.run(create_app(providers=(None,None,['LLM_API_KEY','TAVILY_API_KEY'])),host='127.0.0.1',port=8012)"
 ```
 
 4. At [the offline test instance](http://127.0.0.1:8012/) repeat step 2. If Knowledge contains “What are black holes?”, submit “Define black holes.” with the default threshold. Expect a scored match and the same answer and counts. “How do black holes form?” requires evidence review if only the definition is saved. Without keys that request should stop. **Research again** should also report missing keys. Stop the test instance with Ctrl+C.
@@ -85,5 +98,17 @@ python -c "import uvicorn; from backend.main import create_app; uvicorn.run(crea
 - POST /api/research accepts `{"question":"Why is the sky blue?","force_research":false}` with 1–400 trimmed characters. Omit the flag for normal recall or set it to true to bypass recall. Invalid input returns 422. Missing required credentials detected before streaming return 503. Missing Tavily credentials discovered after evidence review produce a streamed error. Read newline-delimited JSON through the terminal `complete` or `error` event, even for HTTP 200. Each `match` includes `entry_id`, `score` and `equivalent`. Successful responses include `entry` and `origin` (`memory`, `synthesis`, `hybrid` or `research`). If the stream closes early, refresh Knowledge before retrying.
 - GET /api/knowledge lists entries newest first and reports total entries and unique cited URLs.
 - GET /api/knowledge/{id} returns an explanation and numbered sources, or 404.
+
+## Code map
+
+| File | Responsibility |
+| --- | --- |
+| [backend/main.py](backend/main.py) | Configuration, FastAPI routes, local lookup and provider preflight |
+| [backend/store.py](backend/store.py) | SQLite records, transactions, lineage, vectors and distinct URL counts |
+| [backend/semantic.py](backend/semantic.py) | Offline MiniLM, normalization, ranking and intent checks |
+| [backend/research.py](backend/research.py) | Retrieval decisions, evidence selection, validation and streamed events |
+| [backend/providers.py](backend/providers.py) | Tavily and chat completions adapters, error handling and prompts |
+| [frontend/src/api.ts](frontend/src/api.ts) | Typed requests and newline-delimited event parsing |
+| [frontend/src/main.tsx](frontend/src/main.tsx) and [Panels.tsx](frontend/src/Panels.tsx) | Research and Knowledge views, refresh controls, matches and citations |
 
 See [project goals](PROJECT.md), [technical decisions](DECISIONS.md), [contributor guidance](AGENTS.md) and [AI disclosure](AI_USAGE.md).
