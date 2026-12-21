@@ -7,6 +7,7 @@ import {
 import '@fontsource-variable/manrope'
 import { get, research, type Entry, type Library, type Progress } from './api'
 import { Counter, Feed, Response } from './Panels'
+import { KnowledgeGraph } from './Graph'
 import { Orb } from './Orb'
 import './style.css'
 
@@ -151,6 +152,8 @@ function App() {
           <button className="back" onClick={() => setSaved(undefined)}>← All entries</button>
           <Response entry={saved} busy={busy} onResearch={researchAgain}/>
         </> : <>
+          <KnowledgeGraph count={library?.count ?? 0} open={read} busy={busy}/>
+          <h2 className="mt-7"><Database />Saved entries</h2>
           {library?.count === 0 && <p>Your first sourced answer will appear here.</p>}
           {loadError && <p role="alert" className="warning">Unable to load this entry. Please retry.</p>}
           {library?.entries.map(entry => <button className="panel row item" key={entry.id}

@@ -1,0 +1,66 @@
+.panel.knowledge-graph { padding: 0; margin-top: 24px; overflow: hidden; }
+.graph-header, .graph-actions { padding: 18px 22px; flex-wrap: wrap; gap: 12px; }
+.graph-header { border-bottom: 1px solid var(--line); }
+.graph-counts { display: flex; gap: 20px; color: var(--muted); font-size: 13px; }
+.graph-counts b { font-size: 16px; color: white; margin-right: 4px; font-weight: 600; }
+.graph-body { display: grid; grid-template-columns: minmax(0,1fr) 320px; }
+.network-map, .graph-empty {
+  position: relative; isolation: isolate;
+  background: radial-gradient(ellipse, #16508030, transparent 74%),
+    radial-gradient(#6683aa32 0.8px, transparent 1px) center / 20px 20px, #080d16;
+}
+.graph-empty { text-align: center; padding: 50px 24px; color: #adbed4; font-size: 14px; }
+.network-map > svg { display: block; width: 100%; height: 440px; cursor: grab; touch-action: none; user-select: none; }
+.network-map > svg:active { cursor: grabbing; }
+.concept-node { cursor: pointer; color: #a29bff; outline: none; }
+.concept-node:hover, .concept-node[aria-pressed=true], .concept-node:focus-visible { color: var(--cyan); }
+.concept-node:focus-visible circle { stroke-width: 4; }
+.concept-node circle:last-of-type { filter: drop-shadow(0 0 6px currentColor); }
+.concept-node text { fill: #dce6f6; font: 600 13px 'Manrope Variable', sans-serif; stroke: #0a111c; stroke-width: 5; paint-order: stroke; }
+.concept-node[aria-pressed=true] text { fill: var(--cyan); }
+.map-tools {
+  position: absolute; left: 15px; bottom: 15px; display: flex; background: #0d1520ea;
+  border: 1px solid #283648; border-radius: 11px; overflow: hidden;
+}
+.map-tools button { padding: 9px; color: #bdccdf; }
+.map-tools svg, .graph-actions svg { width: 17px; height: 17px; }
+.map-tools button:hover, .nearby button:hover { color: white; background: #213349; }
+.graph-detail {
+  padding: 20px; border-left: 1px solid var(--line); overflow: auto; overflow-wrap: anywhere;
+  height: 440px; scrollbar-color: #28364b transparent; font-size: 14px;
+}
+.graph-detail select {
+  width: 100%; color: #e6f4ff; background: #111b2a; padding: 10px; font-size: 15px;
+  border: 1px solid #28374c; border-radius: 10px; font-weight: 650; cursor: pointer;
+}
+.graph-kicker { color: #8e9fb8; letter-spacing: .09em; font-size: 10px; font-weight: 750; text-transform: uppercase; margin: 22px 0 4px; }
+.relation { padding: 13px 0; line-height: 1.65; }
+.relation + .relation { border-top: 1px solid var(--line); }
+.relation strong { font-weight: 600; }
+.verb { color: #c2cce0; font-size: 12px; border-radius: 6px; background: #182333; padding: 2px 6px; }
+.related, .graph-note button { color: var(--cyan); text-align: left; }
+.related:hover, .graph-source a:hover, .graph-source button:hover { text-decoration: underline; }
+.conflict { color: #ffb27e; font-size: 12px; font-weight: 650; }
+.graph-detail details { border: 0; padding: 6px 0 0; color: #99acc6; font-size: 12px; }
+.graph-detail summary:hover { color: white; }
+.graph-source { padding: 9px 0; }
+.graph-source blockquote { color: #dde6f4; margin: 3px 0 8px; padding-left: 10px; border-left: 2px solid #4888a7; font-size: 13px; }
+.graph-source a svg { display: inline; }
+.graph-source button, .graph-actions button { display: flex; align-items: center; gap: 7px; }
+.graph-source button { margin-top: 6px; }
+.nearby { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.nearby button { font-size: 12px; padding: 5px 9px; background: #172233; border-radius: 9px; color: #c5c1ff; }
+.graph-detail small { color: var(--muted); }
+.graph-actions, .graph-note { border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.graph-actions button { color: var(--cyan); font-weight: 650; border-radius: 10px; background: #102333; padding: 9px 13px; }
+.graph-actions button:not(:disabled):hover { background: #193549; }
+.graph-actions button:disabled { opacity: .6; }
+.graph-note { padding: 12px 22px; }
+.graph-note.warning { color: #ffc090; }
+@media (max-width: 800px) {
+  .graph-body { grid-template-columns: 1fr; }
+  .network-map > svg { height: clamp(310px, 72vw, 430px); }
+  .graph-detail { border-top: 1px solid var(--line); border-left: none; height: auto; max-height: 400px; }
+  .graph-counts { gap: 12px; }
+  .graph-header, .graph-actions { padding: 16px; }
+}
