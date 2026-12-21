@@ -136,7 +136,8 @@ class ChatCompletions:
         instructions += ("\nAfter the final cited paragraph, append a line containing exactly AIG_GRAPH "
                          "and on the next line a JSON array. This separate metadata section is exempt "
                          "from the paragraph and bracket rules. Only use ids cited in your answer. "
-                         "For INSUFFICIENT omit the metadata entirely. " + EXTRACTION)
+                         "For INSUFFICIENT omit the metadata entirely. "
+                         "These extraction rules apply only to the metadata section. " + EXTRACTION)
         raw = await self._complete(instructions, payload)
         text, marker, metadata = raw.partition("\nAIG_GRAPH")
         if not marker:

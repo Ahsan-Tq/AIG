@@ -187,6 +187,11 @@ class Store:
         """Append verified claims, original evidence and review markers atomically."""
         with closing(self.connect()) as db, db:
             for claim in claims:
+                original = db.execute(
+                    "SELECT excerpt FROM sources WHERE entry_id=? AND number=?", claim.reference
+                ).fetchone()
+                if not original or claim.quote not in original["excerpt"]:
+                    raise sqlite3.IntegrityError("Graph quote missing from original source")
                 nodes = []
                 for key, name in (claim.subject, claim.object):
                     db.execute("INSERT OR IGNORE INTO concepts(canonical,name) VALUES (?,?)", (key, name))

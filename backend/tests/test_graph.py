@@ -100,10 +100,38 @@ def test_no_partial_quotes_or_cooccurrence(store, text):
         insert(store, text, [triple()])
 
 
+def test_definitions_after_heading_and_restrictive_clause(store):
+    insert(store, "# Polar science\nGlaciers are masses of ice where snow accumulates. "
+           "Ice is translucent.", [triple("Glaciers", "are", "masses of ice"),
+                                   triple("Ice", "is", "translucent")])
+    graph = KnowledgeGraph(store)
+    assert len(graph.overview()["edges"]) == 2
+    assert graph.neighborhood(1, 1, "both")["evidence"][0]["quote"] == "Glaciers are masses of ice"
+
+
+@pytest.mark.parametrize("text,claim", [
+    ("It is false that\nEarth orbits the Sun.", triple()),
+    ("Earth is a planet if the theory holds.", triple("Earth", "is a", "planet")),
+    ("Earth is not a star.", triple("Earth", "is", "not a star")),
+    ("Earth is likely flat.", triple("Earth", "is", "likely flat")),
+    ("Oxygen has atomic number 8.", triple("Oxygen", "has", "atomic number 8")),
+])
+def test_reject_context_changes_and_ambiguous_predicate_splits(store, text, claim):
+    with pytest.raises(ValueError):
+        insert(store, text, [claim])
+
+
 def test_invalid_source_rolls_back_nodes_edges_and_review(store):
     entry = store.save("Question", "Answer [1]", {1: source("Earth orbits the Sun.")})
     with pytest.raises(sqlite3.IntegrityError):
         index_claims(store, [entry], {1: ((999, 4), "Earth orbits the Sun.")}, [triple()])
+    assert KnowledgeGraph(store).overview() == {"nodes": [], "edges": [], "pending": 1}
+
+
+def test_original_evidence_must_contain_quote_even_if_reference_exists(store):
+    entry = store.save("Q", "A [1].", {1: source("Earth has a moon.")})
+    with pytest.raises(sqlite3.IntegrityError):
+        index_claims(store, [entry], {1: ((entry["id"], 1), "Earth orbits the Sun.")}, [triple()])
     assert KnowledgeGraph(store).overview() == {"nodes": [], "edges": [], "pending": 1}
 
 

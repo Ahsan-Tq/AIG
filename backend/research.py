@@ -174,7 +174,7 @@ async def research(question, store, search, model, memory, sources):
         evidence = {s["number"]: evidence_for(entry, s) for s in entry["sources"]}
         try:
             count = await run_in_threadpool(index_claims, store, [entry], evidence, response.claims)
-            yield event("graph", f"Verified {count} graph claim(s) against cited excerpts")
+            yield event("graph", f"Matched {count} graph claim(s) to cited excerpts")
         except (ValueError, sqlite3.Error):
             yield event("deferred", "Answer saved. Graph extraction deferred to Knowledge.")
     yield event("complete", "Saved to knowledge", origin=origin, entry=entry)

@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import sqlite3
 from pathlib import Path
 from typing import Literal
 
@@ -123,7 +124,7 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
                 count = await run_in_threadpool(index_claims, store, entries, evidence, proposed)
             except ResearchError as exc:
                 raise HTTPException(502, str(exc)) from None
-            except ValueError:
+            except (ValueError, sqlite3.Error):
                 raise HTTPException(502, "Could not verify the graph response. Entries remain pending.") from None
             return {"reviewed": len(entries), "claims": count}
 
