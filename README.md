@@ -2,7 +2,7 @@
 
 AIG is a university AI Theory project that answers questions from a growing SQLite library. It starts with zero saved entries. Research adds explanations and cited excerpts. The language and embedding models keep their original weights.
 
-**Phase 2B is implemented.** Phase 2A added normalized recall and versioned refresh. Phase 2B added local semantic retrieval, reuse of cited excerpts and follow-up research when evidence is missing. The user starts each request. Concept relationships, graph visualization, autonomous research and Sandbox simulations are planned.
+**Phase 2C adds an interactive knowledge graph.** Phase 2A introduced persistent recall and Phase 2B added local semantic retrieval. AIG can now organize explicit claims from cited excerpts into a directed network. Research still starts with a user question. Autonomous research and Sandbox simulations remain planned.
 
 [AI concepts and tests](AI_CONCEPTS.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Architecture decisions](DECISIONS.md) · [AI disclosure](AI_USAGE.md)
 
@@ -12,6 +12,24 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 2. On a miss with saved entries, MiniLM ranks candidates locally. A close rewrite can reuse the answer when the question score and the intent rules both qualify.
 3. For a related question, Groq checks saved source excerpts first. If they are insufficient, AIG can search once with Tavily. A miss with no candidates or **Research again** starts with web search.
 4. AIG validates the citation numbers against the supplied excerpts before saving a new explanation. Expand the sources to check factual support yourself. Valid numbers alone cannot establish that a claim is true.
+
+## Explore the graph
+
+Open **Knowledge**. The graph shows concepts and directed relationships above the saved answers. Drag the map to pan, use the wheel or zoom buttons, and use **Fit graph** to reset the view. Select a node or use the concept menu. Follow a connected concept or a two-hop neighbor. A path shows connectivity and carries no new assertion.
+
+Expand **Evidence** on a relationship to read the matched words. **Original excerpt** shows the surrounding text. The entry button opens the saved answer with the original citation number. Orange links indicate potential conflicts. A dashed arrow and a NOT label indicate explicit negation. AIG retains both claims without choosing a winner.
+
+New generated answers request up to 12 candidate triples in the existing Groq response. AIG accepts only supported sentence patterns from the sources actually cited. A valid answer may yield no relationships. Direct recall, graph viewing and traversal make zero external calls.
+
+### Index earlier answers
+
+Startup creates the graph tables and restores previously indexed relationships. Existing answers stay pending until you select **Index entries** in Knowledge. Each click processes up to three pending entries in one Groq call. It sends the first 1,000 characters of up to five cited excerpts per entry. It uses the configured LLM key, consumes provider quota and makes no Tavily calls. Repeat for additional batches. The equivalent PowerShell request for one entry is below.
+
+```powershell
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8010/api/graph/backfill?limit=1'
+```
+
+An empty extraction marks a batch as reviewed. Malformed or wholly unsupported nonempty output leaves it pending. A mixed batch keeps only accepted claims and marks those entries reviewed. The counts describe distinct concepts and relationships. Repeated evidence for a claim need not increase either count.
 
 ## Recall a question
 
@@ -67,7 +85,7 @@ Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpo
 
 ## Verify
 
-The Phase 2B review recorded **55 backend tests passed, 0 failed** and a successful production build. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
+The Phase 2C review recorded **87 backend tests passed, 0 failed** and a successful production build. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
@@ -92,7 +110,20 @@ To verify in a browser without spending provider quota, use a question already i
 
 4. At [the offline test instance](http://127.0.0.1:8012/) repeat step 2. If Knowledge contains “What are black holes?”, submit “Define black holes.” with the default threshold. Expect a scored match and the same answer and counts. “How do black holes form?” requires evidence review if only the definition is saved. Without keys that request should stop. **Research again** should also report missing keys. Stop the test instance with Ctrl+C.
 
+### Graph checks without provider quota
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q backend/tests/test_graph.py
+Invoke-RestMethod -Uri 'http://127.0.0.1:8010/api/graph'
+```
+
+The first command runs 32 isolated cases. The second reads the running server and returns nodes, edges and the pending entry count. A fresh database returns empty lists and zero pending entries.
+
 ## API
+
+- GET /api/graph returns concept IDs and names, explicit edges with polarity and conflict IDs, and the pending count.
+- GET /api/graph/concepts/{id}?depth=2&direction=both returns hop distances and original evidence for incident edges. Depth accepts 1–3 and direction accepts `in`, `out` or `both`. Direction filters traversal. The evidence inspector always covers all direct claims.
+- POST /api/graph/backfill?limit=3 processes one batch of 1–3 pending entries. Missing credentials, a busy indexer and extraction failure return 503, 409 and 502 respectively.
 
 - GET /api/health reports availability and missing variable names.
 - POST /api/research accepts `{"question":"Why is the sky blue?","force_research":false}` with 1–400 trimmed characters. Omit the flag for normal recall or set it to true to bypass recall. Invalid input returns 422. Missing required credentials detected before streaming return 503. Missing Tavily credentials discovered after evidence review produce a streamed error. Read newline-delimited JSON through the terminal `complete` or `error` event, even for HTTP 200. Each `match` includes `entry_id`, `score` and `equivalent`. Successful responses include `entry` and `origin` (`memory`, `synthesis`, `hybrid` or `research`). If the stream closes early, refresh Knowledge before retrying.
@@ -105,6 +136,8 @@ To verify in a browser without spending provider quota, use a question already i
 | --- | --- |
 | [backend/main.py](backend/main.py) | Configuration, FastAPI routes, local lookup and provider preflight |
 | [backend/store.py](backend/store.py) | SQLite records, transactions, lineage, vectors and distinct URL counts |
+| [backend/graph.py](backend/graph.py) | Triple validation, directed NetworkX graph, conflict detection and bounded traversal |
+| [frontend/src/Graph.tsx](frontend/src/Graph.tsx) | Interactive map, evidence inspector and indexing control |
 | [backend/semantic.py](backend/semantic.py) | Offline MiniLM, normalization, ranking and intent checks |
 | [backend/research.py](backend/research.py) | Retrieval decisions, evidence selection, validation and streamed events |
 | [backend/providers.py](backend/providers.py) | Tavily and chat completions adapters, error handling and prompts |

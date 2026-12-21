@@ -1,5 +1,17 @@
 # AIG decisions
 
+## Phase 2C evidence-backed graph
+
+**Cost and separation.** Groq proposes one bounded JSON array after the cited answer under an AIG_GRAPH marker. Only the final accepted draft can supply metadata. The ordinary answer validator sees the plain text, and graph validation sees only cited sources. This avoids a second completion per answer. An absent or invalid metadata section can leave the entry pending. Exact recall and direct semantic reuse bypass extraction.
+
+**Durability.** The answer, sources, lineage and available embeddings commit first. A separate SQLite transaction records concepts, signed relationships, original source references and review markers. A graph failure leaves the answer usable. Original entry and source number form a foreign key, and the write checks the quote against that original excerpt. Conflicting claims never overwrite each other.
+
+**Backfill.** Only an explicit request invokes Groq for old entries. One batch covers the oldest one to three pending records with at most five excerpts each and 1,000 characters per excerpt. Dense temporary IDs map back to original citations. One process-local lock prevents overlapping backfill requests. A valid empty array counts as a review. Mixed output retains supported claims only. A malformed or wholly rejected nonempty batch can be retried. The input and output caps prioritize free-tier costs over exhaustive coverage.
+
+**Network.** SQLite is authoritative. NetworkX loads a MultiDiGraph on startup. On graph reads a lock protects the addition of relationships with IDs beyond the last loaded ID. This assumes append-only writes. Parallel predicates and both polarities are allowed. Traversal reads a directed, reversed or undirected view for up to three hops. It never asserts a new edge.
+
+**Display.** The SVG map groups branches around high-degree nodes. Spatial distance is a layout choice. The inspector distinguishes direct statements from two-hop reachability. Only the selected node's direct evidence is fetched. The overview still returns the whole topology and is intended for small libraries. See [AI concepts](AI_CONCEPTS.md) for validation and conflict limits.
+
 ## Phase 2B semantic memory
 
 Exact lookup remains first. A separate SQLite table holds two normalized 384-dimensional little-endian float32 vectors per entry, one for the question and one for the answer with citation numbers removed. A pinned all-MiniLM-L6-v2 model runs offline on CPU. The index key includes the model revision and preprocessing version. Startup backfills missing pairs in batches of 16. Old entries, including older versions of the same question, remain unchanged. Installation is explicit to keep network traffic out of model loading.
@@ -38,7 +50,7 @@ SQLite owns the records. Entry IDs are integer graph nodes and URLs are string n
 
 The save transaction inserts the question, explanation, numbered excerpts, any lineage references and available vector pair together. A failed insert rolls back the entire entry.
 
-The temporary graph has no concept nodes or typed semantic relationships. A future concept graph will need a separate definition of an edge and a way to verify the evidence behind it. See [AI concepts](AI_CONCEPTS.md).
+The temporary citation graph only counts URLs. The persistent semantic network has a separate schema for concepts, predicates, polarity and evidence.
 
 ## Stream observable work
 

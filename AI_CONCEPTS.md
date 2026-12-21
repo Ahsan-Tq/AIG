@@ -1,6 +1,6 @@
 # AI concepts in AIG
 
-AIG learns by saving answers and their evidence in SQLite. Its model weights stay fixed. This guide describes the code through Phase 2B. The examples use the default similarity threshold of 0.55.
+AIG learns by saving answers and their evidence in SQLite. Its model weights stay fixed. This guide describes the code through Phase 2C. The examples use the default similarity threshold of 0.55.
 
 ## One question, three decisions
 
@@ -101,16 +101,50 @@ Knowledge-based reasoning uses stored information to draw conclusions. AIG suppo
 
 **Limit.** This is model-assisted synthesis. There is no symbolic inference engine. Reference validation cannot prove that an excerpt entails a claim. A model can misjudge sufficiency, and live answer quality was outside this verification.
 
-## Semantic networks and knowledge graphs — planned
+## Semantic networks and knowledge graphs — implemented
 
-A semantic network represents concepts as nodes with meaningful relationships such as “is a type of”. A knowledge graph can attach evidence to each relationship so that it can be inspected and traversed.
+A semantic network represents concepts as nodes and their relationships as labeled, directed edges. A knowledge graph can also preserve the evidence for each claim. For example, a source stating “Earth orbits the Sun.” supports the triple **Earth → orbits → the Sun**. The direction matters. Reversing the endpoints changes the assertion.
 
-**Current code.** [store.py](backend/store.py) uses `Store.library` to build a temporary NetworkX graph connecting entry IDs to cited URLs. It counts distinct source URLs. Citation lineage is stored separately in SQLite.
+**Representation and algorithm.** [store.py](backend/store.py) defines `concepts`, `relationships`, `relationship_evidence` and `graph_reviews`. A relationship is unique by subject ID, predicate, object ID and polarity. [graph.py](backend/graph.py) builds a NetworkX `MultiDiGraph` in `KnowledgeGraph._sync`. Edge IDs act as keys so multiple predicates and conflicting claims can coexist between the same nodes. Startup loads all persisted edges. Later reads append only IDs beyond the last loaded edge. The earlier URL counting projection in `Store.library` is separate.
 
-**Verification.** `test_pipeline_survives_restart` and `test_groq_pipeline` passed their entry and source-count checks. No concept extraction, concept traversal or graph reasoning was tested because those capabilities are absent.
+**Verification.** `test_incremental_dedup_restart_and_directed_traversal` passed. The graph survived reopening, preserved multiple predicates and gained edges after initialization. [Graph.tsx](frontend/src/Graph.tsx) exposes totals, directed links and source inspection. Browser fixtures reached seven concepts and seven relationships after research and backfill.
 
-**Next step.** Define a small set of typed concept relationships, link each edge to cited evidence and test that the graph can be reconstructed after restart. Graph visualization and Sandbox remain planned.
+**Limits.** The graph supports inspection and traversal. It does not select evidence for the answer pipeline. The map's branch layout carries no semantic distance. The current overview sends the complete topology to the browser.
+
+## Entity and relationship extraction — implemented with evidence checks
+
+Information extraction identifies structured claims in prose. AIG asks the configured Groq chat model for a batch of candidate triples with integer source IDs. The supplied subject, predicate and object must reproduce words in the cited excerpt. The graph stores explicit claims only.
+
+**Algorithm.** [providers.py](backend/providers.py) requests metadata in `ChatCompletions.explain` and a separate array in `ChatCompletions.extract` for old entries. [research.py](backend/research.py) restricts new metadata to the final answer's validated citations. [graph.py](backend/graph.py) checks field types, ID membership, a controlled predicate vocabulary and sentence boundaries in `validate`. A limited definition pattern can stop before “where”. `evidence_for` follows citation lineage. `Store.save_relationships` checks the matched quote against the original SQLite excerpt and stores its entry and source number in the same transaction as the relationship.
+
+**Verification.** `test_groq_batch_in_answer_no_extra_requests_or_uncited_evidence` passed with mocked HTTP, using one search and one completion. `test_original_evidence_must_contain_quote_even_if_reference_exists` rejected an unrelated original excerpt. `test_definitions_after_heading_and_restrictive_clause` accepted a definition under a Markdown heading. `test_bounded_backfill_and_lineage` verified original citations and idempotent review.
+
+**Limits.** This conservative English grammar misses complex sentences and relationships expressed by paraphrase. Literal support cannot establish the truth of a source, resolve all context or guarantee correct argument boundaries. A valid answer can leave the graph unchanged. Each batch is capped at 12 proposed claims and backfill sees only bounded excerpts.
+
+## Entity resolution and deduplication — limited normalization implemented
+
+Entity resolution tries to identify multiple mentions of the same concept. AIG uses deterministic matching. `concept` in [graph.py](backend/graph.py) normalizes Unicode to NFC, collapses whitespace, case-folds and removes a leading English article from the comparison key. A predicate dictionary maps supported verb forms to a common label and separates explicit negation. `Store.save_relationships` reuses unique nodes and signed edges and appends distinct evidence. This connects new entries at shared nodes without adding speculative similarity edges.
+
+**Verification.** `test_incremental_dedup_restart_and_directed_traversal` and `test_bounded_backfill_and_lineage` passed. Variants of Earth and the Sun shared nodes. Reusing the same original source did not duplicate its evidence.
+
+**Limits.** Aliases and synonyms can remain separate. Homonyms or case-sensitive terms can merge. No embedding threshold creates a relationship.
+
+## Graph traversal — bounded breadth-first search implemented
+
+Breadth-first search explores a graph in increasing numbers of edges from a selected node. `KnowledgeGraph.neighborhood` in [graph.py](backend/graph.py) calls `nx.single_source_shortest_path_length` on the directed graph, its reverse, or an undirected view. [main.py](backend/main.py) bounds depth to one through three. Knowledge defaults to two hops in both directions. `Inspector` in [Graph.tsx](frontend/src/Graph.tsx) shows incident evidence and two-hop neighbors separately.
+
+**Verification.** `test_incremental_dedup_restart_and_directed_traversal` passed incoming, outgoing, distance, missing-node and depth-limit checks. Traversal left the stored topology unchanged.
+
+**Limits.** Reachability includes contested and negative statements. If the Sun emits light and light powers photosynthesis, a two-hop path exists. AIG does not add a direct statement about the Sun and photosynthesis. There is no logical inference engine.
+
+## Contradiction tracking — explicit structural checks implemented
+
+Contradiction tracking preserves disputed claims for review. In [graph.py](backend/graph.py), `KnowledgeGraph._sync` groups edges by subject and predicate. Opposite polarities for the same object flag both edges. Different positive values for “has atomic number” or “has capital” also create review flags. The inspector links to each side's original evidence.
+
+**Verification.** `test_conflicts_preserve_both_sources_and_parallel_predicates` passed. Opposing claims remained available after reconstruction, while another predicate on the same concepts stayed unflagged.
+
+**Limits.** These are possible conflicts. Time, jurisdiction, multiple capitals, units and source quality can affect interpretation. There is no automatic truth selection, resolution or general contradiction detection.
 
 ## Reproduce the checks
 
-Follow the [setup and verification instructions](README.md#verify). The named tests are in [test_api.py](backend/tests/test_api.py), [test_config.py](backend/tests/test_config.py) and [test_semantic.py](backend/tests/test_semantic.py). External providers are mocked. See [AI usage](AI_USAGE.md) for the verification boundaries.
+Follow the [setup and verification instructions](README.md#verify). The named tests are in [test_api.py](backend/tests/test_api.py), [test_config.py](backend/tests/test_config.py), [test_semantic.py](backend/tests/test_semantic.py) and [test_graph.py](backend/tests/test_graph.py). External providers are mocked. See [AI usage](AI_USAGE.md) for the verification boundaries.

@@ -15,11 +15,11 @@ The language model brings prior training. The empty starting state refers to the
 5. Retrieve what is relevant to the next problem. Explain which knowledge influenced the answer or action.
 6. Compare the outcome with an empty-memory baseline and record failures.
 
-## Phase 2B boundary
+## Phase 2C boundary
 
 A user initiates each question. AIG checks SQLite for a normalized repeat first, then ranks saved questions and answers locally. Direct recall uses an existing answer with its original citations and leaves counts unchanged. A related question can produce a new answer from saved excerpts. When coverage is insufficient, AIG searches for additional evidence. Explicit refresh goes straight to web research. AIG validates citations and saves each new explanation with its cited evidence, source lineage and available embeddings in a single transaction. The source count deduplicates exact URLs.
 
-NetworkX currently relates entries to sources. Autonomous topic selection, concept edges, conflict resolution and Sandbox behavior are future work.
+AIG extracts explicit subject–predicate–object claims from cited evidence. SQLite stores the claims and original references. NetworkX reconstructs a directed multigraph for the Knowledge page. Bounded traversal shows connectivity, and conflict checks preserve both versions of a claim. The graph currently supports inspection. Answer retrieval still uses normalized and semantic memory. Autonomous topic selection, logical deduction, conflict resolution and Sandbox behavior remain future work.
 
 ## Demonstration target
 

@@ -2,6 +2,16 @@
 
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
+## Phase 2C — Semantic network and knowledge graph
+
+- [590a063](https://github.com/Ahsan-Tq/AIG/commit/590a063e8abfbc3b2609f14bdbe6c7b4ba4e53e5) added extraction in the answer response, persistent triples, original evidence references, a directed NetworkX multigraph, bounded traversal, conflict flags and manual backfill.
+- [8e25d83](https://github.com/Ahsan-Tq/AIG/commit/8e25d83b4994b95c26b0ba8b5f549eb99e885096) added checks against original source text and supported definitions below headings or before a restrictive clause.
+- [d302e95](https://github.com/Ahsan-Tq/AIG/commit/d302e9575f0aeb6b3ed4fc99ecf7d5844f08e1ee) added the interactive Knowledge map with pan, zoom, concept selection, evidence inspection and indexing controls.
+
+**Upgrade.** Rebuild the frontend and restart FastAPI. The existing dependencies and provider configuration still apply. SQLite adds four tables without rewriting entries, citations or vectors. Select the indexing action in Knowledge to process earlier entries in batches of up to three. Each batch can use Groq quota.
+
+**Verification.** 87 backend tests passed, zero failed and one existing deprecation warning remained. The frontend built successfully. Browser checks used isolated data and mocked providers. See [AI usage](AI_USAGE.md) for scope.
+
 ## Phase 2B — Semantic memory and evidence reuse
 
 [6eb72bb](https://github.com/Ahsan-Tq/AIG/commit/6eb72bb118b2768ada14692228ac4eddddcb9406)
