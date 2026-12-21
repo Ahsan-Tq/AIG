@@ -240,3 +240,46 @@ def test_backfill_real_adapter_uses_bounded_untrusted_evidence(store, monkeypatc
     row, = json.loads(user["content"])["evidence"]
     assert row["id"] == 1 and len(row["excerpt"]) == 1000
     assert api.get("/api/graph/concepts/1").json()["evidence"][0]["number"] == 3
+
+
+def test_local_index_recovers_missing_graph_without_providers(store):
+    for n, text in enumerate([
+        "Earth orbits the Sun.", "Earth orbits the Sun.",
+        "# Stars\nThe Sun emits light.", "Light powers photosynthesis.",
+    ]):
+        store.save(str(n), "Saved answer [4].", {4: source(text)})
+    model = AsyncMock()
+    api = client(store, model, ["LLM_API_KEY", "TAVILY_API_KEY"])
+    url = "/api/graph/local"
+    assert api.post(url).json() == {"scanned": 3, "matches": 3, "more": True}
+    graph = api.get("/api/graph").json()
+    assert len(graph["edges"]) == 2 and len(graph["nodes"]) == 3
+    assert graph["pending"] == 4  # optional Groq review remains available
+    evidence = api.get("/api/graph/concepts/1").json()["evidence"]
+    assert [(e["entry_id"], e["number"]) for e in evidence] == [(1, 4), (2, 4)]
+    reopened = client(store, model)
+    assert reopened.post(url).json() == {"scanned": 1, "matches": 1, "more": False}
+    assert reopened.post(url).json() == {"scanned": 0, "matches": 0, "more": False}
+    assert len(reopened.get("/api/graph").json()["edges"]) == 3
+    model.extract.assert_not_called()
+    model.explain.assert_not_called()
+
+
+def test_local_index_preserves_qualifiers_and_rejects_partial_claims(store):
+    text = ("Aurora is the original name of Dawn — a research project. "
+            "Earth does not orbit Mars. Earth may orbit the Sun. "
+            "The report says that Earth orbits Neptune. It is false that\nEarth orbits Venus.")
+    store.save("Example", "Uncited fact about Mars [2].", {2: source(text)})
+    api = client(store)
+    assert api.post("/api/graph/local").json()["matches"] == 2
+    graph = api.get("/api/graph").json()
+    assert {n["name"] for n in graph["nodes"]} == {"Aurora", "Dawn", "Earth", "Mars"}
+    assert [(e["predicate"], e["negated"]) for e in graph["edges"]] == [
+        ("is the original name of", False), ("orbits", True)]
+
+
+def test_local_index_keeps_unsupported_graph_empty(store):
+    store.save("Question", "Earth orbits Mars [1].", {1: source("Earth and Mars. Are they related?")})
+    api = client(store)
+    assert api.post("/api/graph/local").json() == {"scanned": 1, "matches": 0, "more": False}
+    assert api.get("/api/graph").json() == {"nodes": [], "edges": [], "pending": 1}

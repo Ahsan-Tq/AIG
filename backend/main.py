@@ -12,7 +12,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from .graph import KnowledgeGraph, evidence_for, index_claims
+from .graph import KnowledgeGraph, evidence_for, index_claims, index_local
 from .providers import ResearchError, configured_providers
 from .research import respond
 from .semantic import EmbeddingUnavailable, Memory, encode
@@ -101,6 +101,10 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
         if result is None:
             raise HTTPException(404, "Concept not found.")
         return result
+
+    @app.post("/api/graph/local")
+    def local_graph():
+        return index_local(store)
 
     @app.post("/api/graph/backfill")
     async def backfill(limit: int = Query(3, ge=1, le=3)):

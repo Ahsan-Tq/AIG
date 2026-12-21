@@ -18,12 +18,13 @@ For a related question, the configured language model can receive the question a
 
 ## Graph extraction
 
-For newly generated explanations, Groq is asked to append at most 12 structured candidate claims to the same response. Direct recall and graph traversal stay local. Indexing older entries is user-initiated and sends cited excerpts to the configured language model. Each click covers up to three entries in one request. AIG validates candidate text and original references before storing edges. Humans should review disputed evidence and decide whether a source is reliable.
+For newly generated explanations, Groq is asked to append at most 12 structured candidate claims to the same response. Direct recall and graph traversal stay local. Codex added a local fallback for saved answers missing graph metadata. Opening Knowledge scans a bounded batch of stored citations with deterministic text rules. Only the optional Groq review sends those excerpts to the configured language model. Each click covers up to three entries in one request. AIG validates candidate text and original references before storing edges. Humans should review disputed evidence and decide whether a source is reliable.
 
 ## What was verified
 
 | Check | Evidence | Boundary |
 | --- | --- | --- |
+| Local indexing fix | 90 backend tests passed and the production build passed. Browser checks confirmed that previously unindexed citations appeared as selectable relationships. | Local extraction used stored excerpts without external provider calls. Matching a quote does not verify that the source is correct. |
 | Phase 2C suite | 87 backend tests passed, including 32 graph cases. TypeScript and the production build passed. | Real local MiniLM and mock external providers. One Starlette TestClient deprecation warning remains. |
 | Phase 2C browser | An isolated fixture showed four concepts and three edges after fresh research and seven of each after one backfill. Pan, zoom, fit, selection, conflict labels, original citations and two-hop navigation were exercised. | Synthetic statements included deliberate contradictions. A mismatched proposal was withheld from the graph while the separately citation-validated answer remained available. These checks do not evaluate factual accuracy. |
 | Phase 2B review | 55 backend tests passed, zero failed. TypeScript and the Vite production build passed. One Starlette TestClient deprecation warning remains. | Tests use temporary SQLite files and mocked external providers. |

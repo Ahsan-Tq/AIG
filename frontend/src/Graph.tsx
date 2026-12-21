@@ -63,7 +63,7 @@ function layout(data: GraphData) {
     start += size
     ring++
   }
-  return { nodes, points, offsets, radius: Math.max(1, ring - 1) }
+  return { nodes, points, offsets, radius: Math.max(1, (ring - 1) * .86) }
 }
 
 function NetworkMap({ data, selected, select }: {
@@ -92,11 +92,12 @@ function NetworkMap({ data, selected, select }: {
   useEffect(() => {
     const p = points.get(selected)
     if (!p) return
-    setView(v => Math.abs(p.x * v.scale + v.x) > 208 * radius || Math.abs(p.y * v.scale + v.y) > 158 * radius
+    setView(v => v === home ? v : Math.abs(p.x * v.scale + v.x) > 208 * radius || Math.abs(p.y * v.scale + v.y) > 158 * radius
       ? { ...v, x: -p.x * v.scale, y: -p.y * v.scale } : v)
   }, [points, radius, selected])
 
-  const colors = { active: '#6bd9f8', base: '#53687e', conflict: '#ffa46e' }
+  const factor = Math.min(radius, 1.38)
+  const colors = { active: '#6bd9f8', base: '#7998b9', conflict: '#ffa46e' }
   return <div className="network-map">
     <svg ref={svg} viewBox={[-270 * radius, -206 * radius, 540 * radius, 412 * radius].join(' ')}
       aria-label="Directed concept graph" role="group"
@@ -134,11 +135,11 @@ function NetworkMap({ data, selected, select }: {
             ? (distance > 0 ? -1 : 1) * 136 : 0
           const bend = offsets.get(edge.id)! * (edge.subject < edge.object ? 1 : -1) + bypass
           const cx = (a.x + b.x) / 2 - uy * bend, cy = (a.y + b.y) / 2 + ux * bend
-          const stop = (edge.object === selected ? 22 : 16) / Math.hypot(b.x - cx, b.y - cy)
+          const stop = factor * (edge.object === selected ? 22 : 16) / Math.hypot(b.x - cx, b.y - cy)
           const active = selected === edge.subject || selected === edge.object
           const color = edge.conflicts.length ? 'conflict' : active ? 'active' : 'base'
-          return <path key={edge.id} fill="none" stroke={colors[color]} opacity={active ? .95 : .52}
-            strokeWidth={active ? 1.6 : 1.1} strokeDasharray={edge.negated ? '5 5' : undefined}
+          return <path key={edge.id} fill="none" stroke={colors[color]} opacity={active ? 1 : .82}
+            strokeWidth={factor * (active ? 2 : 1.5)} strokeDasharray={edge.negated ? '5 5' : undefined}
             markerEnd={'url(#arrow-' + color + ')'}
             d={`M${a.x} ${a.y} Q${cx} ${cy} ${b.x + (cx - b.x)*stop} ${b.y + (cy - b.y)*stop}`}>
             <title>{edge.negated ? 'Negated · ' : ''}{edge.predicate}</title>
@@ -148,7 +149,7 @@ function NetworkMap({ data, selected, select }: {
           const { x, y } = points.get(n.id)!
           const active = selected === n.id
           const label = n.name.length > 20 ? n.name.slice(0, 18) + '…' : n.name
-          return <g key={n.id} transform={`translate(${x} ${y})`} role="button" tabIndex={0}
+          return <g key={n.id} transform={`translate(${x} ${y}) scale(${factor})`} role="button" tabIndex={0}
             aria-label={n.name} aria-pressed={active} className="concept-node"
             onClick={() => { if (!moved.current) select(n.id) }}
             onKeyDown={e => { if (['Enter', ' '].includes(e.key)) { e.preventDefault(); select(n.id) } }}>
@@ -229,11 +230,35 @@ export function KnowledgeGraph({ count, open, busy }: {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [revision, refresh] = useState(0)
+  const [more, setMore] = useState(false)
+  const [scanning, setScanning] = useState(false)
+  // A small local pass can recover explicit statements from answers that arrived
+  // without usable model metadata. Never call the hosted provider on navigation.
   useEffect(() => {
     let live = true
-    get<GraphData>('graph').then(graph => {
-      if (live) setData(graph)
-    }).catch(() => { if (live) setError('Could not load the graph.') })
+    async function load() {
+      if (count && !busy) {
+        setScanning(true)
+        try {
+          const response = await fetch('/api/graph/local', { method: 'POST' })
+          if (!response.ok) throw new Error()
+          const result = await response.json()
+          if (live) setMore(result.more)
+        } catch {
+          if (live) setError('Could not index local evidence. Check the backend and retry.')
+        }
+      }
+      if (!live) return
+      try {
+        const graph = await get<GraphData>('graph')
+        if (live) setData(graph)
+      } catch {
+        if (live) setError('Could not load the graph.')
+      } finally {
+        if (live) setScanning(false)
+      }
+    }
+    void load()
     return () => { live = false }
   }, [count, revision, busy])
   const selected = choice ?? data?.nodes[0]?.id
@@ -261,14 +286,21 @@ export function KnowledgeGraph({ count, open, busy }: {
       <NetworkMap data={data} selected={selected} select={select}/>
       <Inspector key={selected} data={data} selected={selected} select={select} open={open}/>
     </div> : <div className="graph-empty">
-      {!data ? (error ? 'Graph unavailable' : 'Loading graph…') : data.pending ? 'Index saved evidence to find explicit relationships.'
-        : 'Concepts appear when a cited source supports a relationship.'}
+      {scanning ? 'Checking saved evidence locally…' : !data ? (error ? 'Graph unavailable' : 'Loading graph…')
+        : !count ? 'Research a question to start building your graph.'
+        : 'No supported relationships found yet. Saved answers are still available below.'}
+    </div>}
+    {more && <div className="graph-actions row">
+      <span>More saved answers are available to scan without API calls.</span>
+      <button disabled={scanning || loading || busy} onClick={() => refresh(v => v + 1)}>
+        <ScanLine/>Scan more locally
+      </button>
     </div>}
     {!!data?.pending && <div className="graph-actions row">
-      <span>{data.pending} pending · Sends cited excerpts to Groq in one request</span>
-      <button disabled={loading || busy} onClick={backfill}>
+      <span>Optional · Send excerpts from up to 3 entries to Groq for review</span>
+      <button disabled={scanning || loading || busy} onClick={backfill}>
         {loading ? <LoaderCircle className="animate-spin"/> : <ScanLine/>}
-        {loading ? 'Indexing…' : 'Index ' + Math.min(3, data.pending) + (data.pending === 1 ? ' entry' : ' entries')}
+        {loading ? 'Reviewing…' : 'Review ' + Math.min(3, data.pending) + (data.pending === 1 ? ' entry' : ' entries')}
       </button>
     </div>}
     {message && <div className="graph-note" role="status">{message}</div>}

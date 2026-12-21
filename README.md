@@ -23,7 +23,9 @@ New generated answers request up to 12 candidate triples in the existing Groq re
 
 ### Index earlier answers
 
-Startup creates the graph tables and restores previously indexed relationships. Existing answers stay pending until you select **Index entries** in Knowledge. Each click processes up to three pending entries in one Groq call. It sends the first 1,000 characters of up to five cited excerpts per entry. It uses the configured LLM key, consumes provider quota and makes no Tavily calls. Repeat for additional batches. The equivalent PowerShell request for one entry is below.
+Opening **Knowledge** checks up to three unscanned entries locally. Select **Scan more locally** to process another batch. This uses the cited excerpts already stored on your computer. No API key or quota is needed. Each proposed statement goes through the graph evidence checks. If no source supports a recognized relationship, the graph stays empty.
+
+**Review entries** is optional. It sends the first 1,000 characters of up to five cited excerpts per entry to the configured language model. Each click covers up to three entries in one Groq request and uses no Tavily calls. Local scans and Groq reviews are tracked separately. The equivalent PowerShell request for a one-entry Groq review is below.
 
 ```powershell
 Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:8010/api/graph/backfill?limit=1'
@@ -85,7 +87,7 @@ Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpo
 
 ## Verify
 
-The Phase 2C review recorded **87 backend tests passed, 0 failed** and a successful production build. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
+After the graph visibility fix, **90 backend tests passed, 0 failed**. The production build succeeded. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
@@ -117,12 +119,13 @@ To verify in a browser without spending provider quota, use a question already i
 Invoke-RestMethod -Uri 'http://127.0.0.1:8010/api/graph'
 ```
 
-The first command runs 32 isolated cases. The second reads the running server and returns nodes, edges and the pending entry count. A fresh database returns empty lists and zero pending entries.
+The first command runs 35 isolated cases. The second reads the running server and returns nodes, edges and the pending entry count. A fresh database returns empty lists and zero pending entries.
 
 ## API
 
 - GET /api/graph returns concept IDs and names, explicit edges with polarity and conflict IDs, and the pending count.
 - GET /api/graph/concepts/{id}?depth=2&direction=both returns hop distances and original evidence for incident edges. Depth accepts 1–3 and direction accepts `in`, `out` or `both`. Direction filters traversal. The evidence inspector always covers all direct claims.
+- POST /api/graph/local scans the next three locally unchecked entries and returns the number scanned, supported matches and whether more remain.
 - POST /api/graph/backfill?limit=3 processes one batch of 1–3 pending entries. Missing credentials, a busy indexer and extraction failure return 503, 409 and 502 respectively.
 
 - GET /api/health reports availability and missing variable names.

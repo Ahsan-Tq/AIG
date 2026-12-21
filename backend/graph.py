@@ -75,6 +75,54 @@ def concept(text):
     return key, name
 
 
+# Common named roles can be followed by an explanatory appositive.
+ROLE = r"is the (?:[\w-]+ )?(?:identity|name|alias|founder|author|inventor|creator|owner) of"
+
+
+# Discover simple, complete statements in the cited text even if Groq omitted
+# the optional metadata. Proposals still have to pass the normal evidence checks.
+_LOCAL_VERB = re.compile(
+    r"\s+(" + ROLE + "|" + "|".join(re.escape(p) for p in sorted(PREDICATES, key=len, reverse=True)) + r")\s+",
+    re.I,
+)
+
+
+def local_candidates(excerpt):
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", excerpt):
+        sentence = " ".join(sentence.split()).removesuffix(".")
+        parts = _LOCAL_VERB.split(sentence, maxsplit=1)
+        if len(parts) != 3:
+            continue
+        subject, predicate, obj = parts
+        if predicate.casefold() in {"is a", "is an", "are"}:
+            obj = obj.partition(" where ")[0]
+        if re.fullmatch(ROLE, predicate, re.I):
+            obj = obj.partition(" — ")[0]
+        if (len(subject.split()) > 5 or _LOCAL_VERB.search(" " + obj + " ")
+                or re.search(r"\b(?:we|you|i|their|our|its|these|those|this|such|then|"
+                             r"also|very|more|much|mostly|usually|generally|really|to)\b",
+                             subject + " " + obj, re.I)):
+            continue
+        yield {"source": 1, "subject": subject, "predicate": predicate, "object": obj}
+
+
+def index_local(store):
+    """Scan one small batch. A local pass never consumes a Groq review."""
+    entries = store.pending_graph(4, local=True)
+    batch = entries[:3]
+    claims = []
+    for entry in batch:
+        for source in entry["sources"]:
+            evidence = {1: evidence_for(entry, source)}
+            for item in local_candidates(source["excerpt"]):
+                claim = validate(item, evidence)
+                if claim and claim not in claims:
+                    claims.append(claim)
+    if batch:
+        store.save_relationships([entry["id"] for entry in batch], claims, local=True)
+    return {"scanned": len(batch), "matches": len(claims), "more": len(entries) > len(batch)}
+
+
 def validate(item, evidence):
     if not isinstance(item, dict) or set(item) != {"source", "subject", "predicate", "object"}:
         return None
@@ -87,7 +135,8 @@ def validate(item, evidence):
     subject, predicate, obj = (" ".join(p.split()) for p in parts)
     left, right = concept(subject), concept(obj)
     predicate = predicate.casefold()
-    relation = PREDICATES.get(predicate)
+    role = re.fullmatch(ROLE, predicate)
+    relation = (predicate, False) if role else PREDICATES.get(predicate)
     if not relation or not left or not right or left[0] == right[0]:
         return None
     # Reject alternate splits like "has" + "atomic number 8" that would obscure conflicts.
@@ -102,7 +151,9 @@ def validate(item, evidence):
     start = r"(?:\A|(?<=[.!?])\s+|\n\s*\n|^#{1,6}[ \t]+[^\n]*\n[ \t]*)"
     end = r"(?:\.(?=\s|$)|\Z)"
     if predicate in {"is a", "is an", "are"}:
-        end = r"(?:\.(?=\s|$)|\Z|\s+where\s+[^.!?\n]+(?:\.|\Z))"
+        end = r"(?:\.(?=\s|$)|\Z|\s+where\s+[^.!?\n]+(?:\.|\Z|\n#+ ))"
+    elif role:
+        end = r"(?:\.(?=\s|$)|\Z|\s+—\s+(?:a|an|the)\s+[^.!?\n]+\.)"
     match = re.search(start + "(" + pattern + ")" + end, excerpt.strip(), re.I | re.M)
     if not match:
         return None

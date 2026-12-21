@@ -80,6 +80,9 @@ class Store:
                     PRIMARY KEY (relationship_id, entry_id, number, quote),
                     FOREIGN KEY (entry_id, number) REFERENCES sources(entry_id, number)
                 );
+                CREATE TABLE IF NOT EXISTS local_graph_reviews (
+                    entry_id INTEGER PRIMARY KEY REFERENCES entries(id)
+                );
                 CREATE TABLE IF NOT EXISTS graph_reviews (
                     entry_id INTEGER PRIMARY KEY REFERENCES entries(id)
                 );
@@ -175,15 +178,16 @@ class Store:
                 "entries": [dict(e) for e in entries],
             }
 
-    def pending_graph(self, limit):
+    def pending_graph(self, limit, *, local=False):
+        table = "local_graph_reviews" if local else "graph_reviews"
         with closing(self.connect()) as db:
-            rows = db.execute("""
-                SELECT id FROM entries LEFT JOIN graph_reviews ON entry_id=id
+            rows = db.execute(f"""
+                SELECT id FROM entries LEFT JOIN {table} ON entry_id=id
                 WHERE entry_id IS NULL ORDER BY id LIMIT ?
             """, (limit,)).fetchall()
             return [self._entry(db, row["id"]) for row in rows]
 
-    def save_relationships(self, reviewed, claims):
+    def save_relationships(self, reviewed, claims, *, local=False):
         """Append verified claims, original evidence and review markers atomically."""
         with closing(self.connect()) as db, db:
             for claim in claims:
@@ -207,7 +211,8 @@ class Store:
                 db.execute("""
                     INSERT INTO relationship_evidence VALUES (?,?,?,?) ON CONFLICT DO NOTHING
                 """, (edge, *claim.reference, claim.quote))
-            db.executemany("INSERT OR IGNORE INTO graph_reviews VALUES (?)", [(i,) for i in reviewed])
+            table = "local_graph_reviews" if local else "graph_reviews"
+            db.executemany(f"INSERT OR IGNORE INTO {table} VALUES (?)", [(i,) for i in reviewed])
 
     def graph_delta(self, after):
         with closing(self.connect()) as db:
