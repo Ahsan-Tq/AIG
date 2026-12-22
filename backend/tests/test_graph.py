@@ -54,13 +54,13 @@ def test_incremental_dedup_restart_and_directed_traversal(store):
     now = graph.overview()
     assert len(now["edges"]) == 5 and len(now["nodes"]) == 4
     ids = {n["name"]: n["id"] for n in now["nodes"]}
-    earth, sun = ids["Earth"], ids["the Sun"]
+    earth, sun = ids["Earth"], ids["Sun"]
     assert len(graph.neighborhood(earth, 1, "both")["evidence"]) == 4
     api = client(store)
     assert api.get("/api/graph").json() == now
     url = f"/api/graph/concepts/{sun}"
     related = api.get(url + "?direction=out&depth=2").json()
-    assert {n["name"]: n["hops"] for n in related["neighbors"]} == {"light": 1, "photosynthesis": 2}
+    assert {n["name"]: n["hops"] for n in related["neighbors"]} == {"Light": 1, "Photosynthesis": 2}
     assert api.get(url + "?direction=in").json()["neighbors"] == [{"name": "Earth", "id": earth, "hops": 1}]
     assert api.get(url + "?depth=4").status_code == 422
     assert api.get("/api/graph/concepts/999").status_code == 404
@@ -275,7 +275,7 @@ def test_local_index_preserves_qualifiers_and_rejects_partial_claims(store):
     graph = api.get("/api/graph").json()
     assert {n["name"] for n in graph["nodes"]} == {"Aurora", "Dawn", "Earth", "Mars"}
     assert [(e["predicate"], e["negated"]) for e in graph["edges"]] == [
-        ("is the original name of", False), ("orbits", True)]
+        ("original name of", False), ("orbits", True)]
 
 
 def test_local_index_keeps_unsupported_graph_empty(store):

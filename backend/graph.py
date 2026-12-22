@@ -6,7 +6,10 @@ from dataclasses import dataclass
 from threading import Lock
 
 import networkx as nx
+import numpy as np
 
+from .entities import clean, meaningful, resolve, valid_endpoints
+from .semantic import EmbeddingUnavailable, encode
 from .store import Store
 
 
@@ -44,7 +47,12 @@ objects with exactly these keys: source (integer evidence id), subject, predicat
 (strings). Copy three consecutive spans that together reproduce a complete short
 declarative sentence from that excerpt word for word, omitting final punctuation.
 For definitions ending in a 'where' clause, stop before 'where'. Use the longest
-matching predicate. Use specific noun phrases for both endpoints or a single
+matching predicate. Separate named entities, generic concepts, events and properties. Copy the
+shortest self-contained noun phrase that preserves identity, including qualifiers.
+Keep aliases as written. Never complete a clipped word or sentence. Reject
+headings, pronouns, empty categories, navigation text, multi-clause labels,
+dangling prepositions and bare verbs. Choose a specific verb or role for the
+predicate. Never infer a relationship from a shared topic. Use a single
 adjective for an explicit property, never pronouns or clauses. Preserve
 negation. Skip guesses, hedges, commands, comparisons and inferences. Prefer these
 predicates or their literal plural or negative forms: """ + ", ".join(
@@ -64,15 +72,17 @@ class Claim:
 
 def concept(text):
     name = " ".join(unicodedata.normalize("NFC", text).split())
-    key = re.sub(r"^(?:a|an|the) ", "", name.casefold())
-    if (not re.fullmatch(r"[\w][\w +#'’()‐‑-]{0,63}", name)
+    if not meaningful(name):
+        return None
+    key = clean(name).casefold()
+    if (not re.fullmatch(r"[\w][\w +#'’()‐‑-]{0,63}", clean(name))
             or len(name.split()) > 7 or not key.strip("_")
             or re.search(r"\b(?:and|or|but|if|that|which|who|not|no|never|may|might|can|could|"
                          r"would|should|all|some|often|sometimes|only|always|probably|without|"
                          r"expected|thought|believed|unlikely|possibly|likely|perhaps|unless|whether)\b", key)
             or key in {"it", "this", "they", "there", "he", "she", "these", "those", "a", "the"}):
         return None
-    return key, name
+    return resolve(name)[0], name
 
 
 # Common named roles can be followed by an explanatory appositive.
@@ -135,9 +145,12 @@ def validate(item, evidence):
     subject, predicate, obj = (" ".join(p.split()) for p in parts)
     left, right = concept(subject), concept(obj)
     predicate = predicate.casefold()
-    role = re.fullmatch(ROLE, predicate)
+    role = re.fullmatch(ROLE, predicate) and not re.search(r"\b(?:not|alleged|possible|suspected|rumored)\b", predicate)
     relation = (predicate, False) if role else PREDICATES.get(predicate)
-    if not relation or not left or not right or left[0] == right[0]:
+    if (not relation or not left or not right or left[0] == right[0]
+            or _LOCAL_VERB.search(" " + subject + " ")
+            or _LOCAL_VERB.search(" " + obj + " ")
+            or not valid_endpoints(subject, relation[0], obj)):
         return None
     # Reject alternate splits like "has" + "atomic number 8" that would obscure conflicts.
     tail = predicate + " " + obj.casefold()
@@ -149,11 +162,13 @@ def validate(item, evidence):
     words = f"{subject} {predicate} {obj}".split()
     pattern = r"\s+".join(re.escape(word) for word in words)
     start = r"(?:\A|(?<=[.!?])\s+|\n\s*\n|^#{1,6}[ \t]+[^\n]*\n[ \t]*)"
-    end = r"(?:\.(?=\s|$)|\Z)"
+    # Bare excerpt endings can be clipped by the search adapter. Require a
+    # complete sentence, or an explicit section boundary after a definition.
+    end = r"\.(?=\s|$)"
     if predicate in {"is a", "is an", "are"}:
-        end = r"(?:\.(?=\s|$)|\Z|\s+where\s+[^.!?\n]+(?:\.|\Z|\n#+ ))"
+        end = r"(?:\.(?=\s|$)|\s+where\s+[^.!?\n]+(?:\.|\n#+ ))"
     elif role:
-        end = r"(?:\.(?=\s|$)|\Z|\s+—\s+(?:a|an|the)\s+[^.!?\n]+\.)"
+        end = r"(?:\.(?=\s|$)|\s+—\s+(?:a|an|the)\s+[^.!?\n]+\.)"
     match = re.search(start + "(" + pattern + ")" + end, excerpt.strip(), re.I | re.M)
     if not match:
         return None
@@ -178,7 +193,10 @@ def index_claims(store, entries, evidence, proposed):
 class KnowledgeGraph:
     """One directed multigraph per application, refreshed by monotonically increasing IDs."""
 
-    def __init__(self, store: Store):
+    def __init__(self, store: Store, encoder=encode):
+        self.encoder = encoder
+        self._vectors = {}
+        self._vector_lock = Lock()
         self.store = store
         self.network = nx.MultiDiGraph()
         self.lock = Lock()
@@ -192,7 +210,7 @@ class KnowledgeGraph:
             edge = dict(row)
             source, target = edge["subject"], edge["object"]
             for key in ("subject", "object"):
-                self.network.add_node(edge[key], name=edge.pop(key + "_name"))
+                self.network.add_node(edge[key], name=edge.pop(key + "_name"), kind=edge.pop(key + "_kind"))
             edge.update(negated=bool(edge["negated"]), conflicts=[], kind="explicit")
             group = self.groups[source, edge["predicate"]]
             for other in group:
@@ -210,7 +228,7 @@ class KnowledgeGraph:
     def overview(self):
         with self.lock:
             pending = self._sync()
-            nodes = [{"id": i, "name": n["name"]} for i, n in self.network.nodes(data=True)]
+            nodes = [{"id": i, **n} for i, n in self.network.nodes(data=True)]
             edges = [dict(e, conflicts=list(e["conflicts"])) for _, _, e in self.network.edges(data=True)]
             return {"nodes": nodes, "edges": edges, "pending": pending}
 
@@ -227,4 +245,29 @@ class KnowledgeGraph:
             distances = nx.single_source_shortest_path_length(view, node, cutoff=depth)
             neighbors = [{"id": i, "name": view.nodes[i]["name"], "hops": d}
                          for i, d in distances.items() if d]
-            return {"neighbors": neighbors, "evidence": self.store.concept_evidence(node)}
+            return {"neighbors": neighbors, "aliases": self.store.aliases(node),
+                    "evidence": self.store.concept_evidence(node)}
+
+    def similar(self, node):
+        """Rank possible name duplicates for inspection only. Never write matches."""
+        with self.lock:
+            self._sync()
+            if node not in self.network:
+                return None
+            kind = self.network.nodes[node]["kind"]
+            names = {i: n["name"] for i, n in self.network.nodes(data=True) if n["kind"] == kind}
+        if len(names) < 2:
+            return []
+        # Keep the graph readable while the local encoder warms up.
+        with self._vector_lock:
+            missing = [name for name in names.values() if name not in self._vectors]
+            if missing:
+                vectors = np.asarray(self.encoder(missing), dtype=np.float32)
+                norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+                if not np.all(np.isfinite(norms)) or np.any(norms == 0):
+                    raise EmbeddingUnavailable
+                self._vectors.update(zip(missing, vectors / norms))
+            query = self._vectors[names[node]]
+            scores = [(float(query @ self._vectors[name]), i) for i, name in names.items() if i != node]
+            return [{"id": i, "name": names[i], "score": round(min(score, 1), 4)}
+                    for score, i in sorted(scores, reverse=True)[:3] if score >= 0.78]

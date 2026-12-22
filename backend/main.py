@@ -47,7 +47,7 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
     except EmbeddingUnavailable:
         logging.getLogger(__name__).warning("Install the local MiniLM model and restart to index memory.")
         memory = None
-    graph = KnowledgeGraph(store)
+    graph = KnowledgeGraph(store, encoder)
     backfill_lock = asyncio.Lock()
     app = FastAPI(title="AIG")
     search, model, missing = providers or configured_providers(config)
@@ -101,6 +101,16 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
         if result is None:
             raise HTTPException(404, "Concept not found.")
         return result
+
+    @app.get("/api/graph/concepts/{concept_id}/similar")
+    def similar(concept_id: int):
+        try:
+            candidates = graph.similar(concept_id)
+        except EmbeddingUnavailable:
+            raise HTTPException(503, "Local name comparison unavailable.") from None
+        if candidates is None:
+            raise HTTPException(404, "Concept not found.")
+        return candidates
 
     @app.post("/api/graph/local")
     def local_graph():

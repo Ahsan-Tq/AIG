@@ -2,9 +2,12 @@ import sqlite3
 import unicodedata
 from contextlib import closing
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 import networkx as nx
+
+from .entities import predicate_label, resolve, valid_endpoints
 
 
 def question_key(text: str) -> str:
@@ -27,7 +30,16 @@ class Store:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as db:
-            db.executescript("""
+            db.execute("BEGIN IMMEDIATE")
+            tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            legacy = "concepts" in tables and "concept_aliases" not in tables
+            if legacy:
+                self._backup()
+                for table in ("concepts", "relationships", "relationship_evidence"):
+                    db.execute(f"ALTER TABLE {table} RENAME TO legacy_{table}")
+            # executescript implicitly commits an open transaction. Keep schema and
+            # consolidation in a single transaction so a failed migration rolls back.
+            schema = """
                 CREATE TABLE IF NOT EXISTS entries (
                     id INTEGER PRIMARY KEY,
                     question TEXT NOT NULL,
@@ -61,7 +73,13 @@ class Store:
                 CREATE TABLE IF NOT EXISTS concepts (
                     id INTEGER PRIMARY KEY,
                     canonical TEXT NOT NULL UNIQUE,
-                    name TEXT NOT NULL
+                    name TEXT NOT NULL,
+                    kind TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS concept_aliases (
+                    concept_id INTEGER NOT NULL REFERENCES concepts(id),
+                    alias TEXT NOT NULL,
+                    PRIMARY KEY (concept_id, alias)
                 );
                 CREATE TABLE IF NOT EXISTS relationships (
                     id INTEGER PRIMARY KEY,
@@ -86,7 +104,72 @@ class Store:
                 CREATE TABLE IF NOT EXISTS graph_reviews (
                     entry_id INTEGER PRIMARY KEY REFERENCES entries(id)
                 );
-            """)
+            """
+            for statement in schema.split(";"):
+                if statement.strip():
+                    db.execute(statement)
+            if legacy:
+                self._consolidate(db)
+            db.commit()
+
+    def _backup(self):
+        folder = self.path.parent / "backups"
+        folder.mkdir(exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        target = folder / f"{self.path.stem}-before-entity-resolution-{stamp}.sqlite3"
+        target.touch(exist_ok=False)
+        # The caller holds a reserved writer lock. Read the pre-migration snapshot
+        # through a separate connection before any schema changes.
+        with closing(self.connect()) as src, closing(sqlite3.connect(target)) as dest:
+            src.backup(dest)
+            if (dest.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
+                    or dest.execute("PRAGMA foreign_key_check").fetchone()):
+                raise sqlite3.IntegrityError("Graph backup failed verification")
+
+    @staticmethod
+    def _node(db, alias):
+        key, name, kind = resolve(alias)
+        db.execute("""
+            INSERT INTO concepts(canonical,name,kind) VALUES (?,?,?)
+            ON CONFLICT(canonical) DO NOTHING
+        """, (key, name, kind))
+        node = db.execute("SELECT id FROM concepts WHERE canonical=?", (key,)).fetchone()[0]
+        db.execute("INSERT OR IGNORE INTO concept_aliases VALUES (?,?)", (node, alias))
+        return node
+
+    @staticmethod
+    def _edge(db, subject, predicate, obj, negated):
+        kind = db.execute("SELECT kind FROM concepts WHERE id=?", (obj,)).fetchone()[0]
+        values = (subject, predicate_label(predicate, kind), obj, negated)
+        db.execute("""
+            INSERT INTO relationships(subject,predicate,object,negated) VALUES (?,?,?,?)
+            ON CONFLICT(subject,predicate,object,negated) DO NOTHING
+        """, values)
+        return db.execute("""
+            SELECT id FROM relationships WHERE subject=? AND predicate=? AND object=? AND negated=?
+        """, values).fetchone()[0]
+
+    @classmethod
+    def _consolidate(cls, db):
+        """Retain the old graph verbatim and materialize its canonical equivalent once."""
+        aliases = {row["id"]: row["name"] for row in
+                   db.execute("SELECT id,name FROM legacy_concepts ORDER BY id")}
+        for row in db.execute("SELECT * FROM legacy_relationships ORDER BY id"):
+            left, right = aliases[row["subject"]], aliases[row["object"]]
+            if not valid_endpoints(left, row["predicate"], right):
+                continue
+            subject, obj = cls._node(db, left), cls._node(db, right)
+            if subject == obj:
+                # The historical triple and its quotes remain in the legacy tables.
+                continue
+            edge = cls._edge(db, subject, row["predicate"], obj, row["negated"])
+            db.execute("""
+                INSERT OR IGNORE INTO relationship_evidence
+                SELECT ?,entry_id,number,quote FROM legacy_relationship_evidence
+                WHERE relationship_id=?
+            """, (edge, row["id"]))
+        if db.execute("PRAGMA foreign_key_check").fetchone():
+            raise sqlite3.IntegrityError("Invalid evidence in graph migration")
 
     def connect(self):
         db = sqlite3.connect(self.path)
@@ -196,18 +279,11 @@ class Store:
                 ).fetchone()
                 if not original or claim.quote not in original["excerpt"]:
                     raise sqlite3.IntegrityError("Graph quote missing from original source")
-                nodes = []
-                for key, name in (claim.subject, claim.object):
-                    db.execute("INSERT OR IGNORE INTO concepts(canonical,name) VALUES (?,?)", (key, name))
-                    nodes.append(db.execute("SELECT id FROM concepts WHERE canonical=?", (key,)).fetchone()[0])
-                values = (nodes[0], claim.predicate, nodes[1], claim.negated)
-                db.execute("""
-                    INSERT INTO relationships(subject,predicate,object,negated) VALUES (?,?,?,?)
-                    ON CONFLICT(subject,predicate,object,negated) DO NOTHING
-                """, values)
-                edge = db.execute("""
-                    SELECT id FROM relationships WHERE subject=? AND predicate=? AND object=? AND negated=?
-                """, values).fetchone()[0]
+                subject = self._node(db, claim.subject[1])
+                obj = self._node(db, claim.object[1])
+                if subject == obj:
+                    raise ValueError("A relationship must have distinct endpoints")
+                edge = self._edge(db, subject, claim.predicate, obj, claim.negated)
                 db.execute("""
                     INSERT INTO relationship_evidence VALUES (?,?,?,?) ON CONFLICT DO NOTHING
                 """, (edge, *claim.reference, claim.quote))
@@ -218,12 +294,19 @@ class Store:
         with closing(self.connect()) as db:
             db.execute("BEGIN")
             rows = db.execute("""
-                SELECT r.*, s.name AS subject_name, o.name AS object_name
+                SELECT r.*, s.name AS subject_name, o.name AS object_name,
+                       s.kind AS subject_kind, o.kind AS object_kind
                 FROM relationships r JOIN concepts s ON s.id=r.subject JOIN concepts o ON o.id=r.object
                 WHERE r.id>? ORDER BY r.id
             """, (after,)).fetchall()
             pending = db.execute("SELECT (SELECT count(*) FROM entries) - (SELECT count(*) FROM graph_reviews)")
             return rows, pending.fetchone()[0]
+
+    def aliases(self, node):
+        with closing(self.connect()) as db:
+            return [row[0] for row in db.execute(
+                "SELECT alias FROM concept_aliases WHERE concept_id=? ORDER BY alias", (node,)
+            )]
 
     def concept_evidence(self, concept):
         with closing(self.connect()) as db:
