@@ -3,73 +3,33 @@ import { ArrowUpRight, BookOpen, Focus, LoaderCircle, Minus, Network, Plus, Scan
 import { get } from './api'
 import './graph.css'
 
-type Concept = { id: number; name: string }
-type Relation = {
-  id: number; subject: number; predicate: string; object: number
-  negated: boolean; conflicts: number[]
-}
-type GraphData = { nodes: Concept[]; edges: Relation[]; pending: number }
+import { layout, type GraphData, type Point } from './graphLayout'
+
 type Neighborhood = {
-  neighbors: (Concept & { hops: number })[]
+  aliases: string[]
+  neighbors: { id: number; name: string; hops: number }[]
   evidence: { relationship_id: number; entry_id: number; number: number; quote: string
     title: string; url: string; excerpt: string }[]
 }
-type Point = { x: number; y: number }
 const home = { x: 0, y: 0, scale: 1 }
-
-// Start with the hub and keep branches together as we fill successive rings.
-function layout(data: GraphData) {
-  const degree = new Map<number, number>()
-  const neighbors = new Map<number, Set<number>>()
-  const lanes = new Map<string, number[]>()
-  for (const { subject: a, object: b, id } of data.edges) {
-    for (const n of [a, b]) degree.set(n, (degree.get(n) ?? 0) + 1)
-    for (const [from, to] of [[a,b], [b,a]]) {
-      if (!neighbors.has(from)) neighbors.set(from, new Set())
-      neighbors.get(from)!.add(to)
-    }
-    const key = [Math.min(a, b), Math.max(a, b)].join('-')
-    if (!lanes.has(key)) lanes.set(key, [])
-    lanes.get(key)!.push(id)
-  }
-  const offsets = new Map<number, number>()
-  for (const group of lanes.values()) {
-    group.forEach((id, i) => offsets.set(id, (i - (group.length - 1) / 2) * 45))
-  }
-  const byId = new Map(data.nodes.map(n => [n.id, n]))
-  const nodes: Concept[] = []
-  const visited = new Set<number>()
-  for (const root of [...data.nodes].sort((a, b) => degree.get(b.id)! - degree.get(a.id)!)) {
-    const stack = [root.id]
-    while (stack.length) {
-      const id = stack.pop()!
-      if (visited.has(id)) continue
-      visited.add(id)
-      nodes.push(byId.get(id)!)
-      stack.push(...neighbors.get(id) ?? [])
-    }
-  }
-  const points = new Map<number, Point>()
-  let ring = 0
-  for (let start = 0; start < nodes.length;) {
-    const size = Math.min(ring ? ring * 6 : 1, nodes.length - start)
-    for (let j = 0; j < size; j++) {
-      const angle = 2 * Math.PI * j / size - (size <= 2 ? 0.34 : Math.PI / 2)
-      const p = nodes.length === 2
-        ? { x: start ? 116 : -116, y: start ? -48 : 48 }
-        : { x: ring * 176 * Math.cos(angle), y: ring * 137 * Math.sin(angle) }
-      points.set(nodes[start + j].id, p)
-    }
-    start += size
-    ring++
-  }
-  return { nodes, points, offsets, radius: Math.max(1, (ring - 1) * .86) }
+const palette = { entity: '#62daff', concept: '#af9aff', property: '#ffbe79', event: '#62e4b4' }
+type Selection = {
+  data: GraphData; selected: number; focused?: number; select: (id: number, edge?: number) => void
 }
 
-function NetworkMap({ data, selected, select }: {
-  data: GraphData; selected: number; select: (id: number) => void
+function splitLabel(name: string) {
+  if (name.length <= 19) return [name]
+  const space = name.lastIndexOf(' ', 19)
+  const split = space < 6 ? 19 : space
+  const rest = name.slice(split).trim()
+  return [name.slice(0, split), rest.length > 19 ? rest.slice(0, 18) + '…' : rest]
+}
+
+function NetworkMap({ data, selected, select, focused, diagram }: Selection & {
+  diagram: ReturnType<typeof layout>
 }) {
-  const { nodes, points, offsets, radius } = useMemo(() => layout(data), [data])
+  const { points, paths, width, height, adjacent } = diagram
+  const names = new Map(data.nodes.map(n => [n.id, n.name]))
   const [view, setView] = useState(home)
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<Point | null>(null)
@@ -92,14 +52,13 @@ function NetworkMap({ data, selected, select }: {
   useEffect(() => {
     const p = points.get(selected)
     if (!p) return
-    setView(v => v === home ? v : Math.abs(p.x * v.scale + v.x) > 208 * radius || Math.abs(p.y * v.scale + v.y) > 158 * radius
+    setView(v => v === home ? v : Math.abs(p.x * v.scale + v.x) > width/2 - 100 || Math.abs(p.y * v.scale + v.y) > height/2 - 28
       ? { ...v, x: -p.x * v.scale, y: -p.y * v.scale } : v)
-  }, [points, radius, selected])
+  }, [points, width, height, selected])
 
-  const factor = Math.min(radius, 1.38)
-  const colors = { active: '#6bd9f8', base: '#7998b9', conflict: '#ffa46e' }
+  const colors = { active: '#6bd9f8', base: '#9fb7d1', conflict: '#ffa46e' }
   return <div className="network-map">
-    <svg ref={svg} viewBox={[-270 * radius, -206 * radius, 540 * radius, 412 * radius].join(' ')}
+    <svg ref={svg} viewBox={[-width/2, -height/2, width, height].join(' ')}
       aria-label="Directed concept graph" role="group"
       onPointerDown={e => {
         drag.current = { x: e.clientX, y: e.clientY }
@@ -125,55 +84,66 @@ function NetworkMap({ data, selected, select }: {
         </marker>)}
       </defs>
       <g transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}>
-        {data.edges.map(edge => {
-          const a = points.get(edge.subject)!, b = points.get(edge.object)!
-          const length = Math.hypot(b.x - a.x, b.y - a.y)
-          const ux = (b.x - a.x) / length, uy = (b.y - a.y) / length
-          // Curve chords around the central concept when they would pass through it.
-          const distance = uy * a.x - ux * a.y
-          const bypass = a.x * b.x + a.y * b.y < 0 && Math.abs(distance) < 38
-            ? (distance > 0 ? -1 : 1) * 136 : 0
-          const bend = offsets.get(edge.id)! * (edge.subject < edge.object ? 1 : -1) + bypass
-          const cx = (a.x + b.x) / 2 - uy * bend, cy = (a.y + b.y) / 2 + ux * bend
-          const stop = factor * (edge.object === selected ? 22 : 16) / Math.hypot(b.x - cx, b.y - cy)
-          const active = selected === edge.subject || selected === edge.object
+        {paths.map(({ edge, x, y, path }) => {
+          const active = focused === edge.id || (!focused && (selected === edge.subject || selected === edge.object))
           const color = edge.conflicts.length ? 'conflict' : active ? 'active' : 'base'
-          return <path key={edge.id} fill="none" stroke={colors[color]} opacity={active ? 1 : .82}
-            strokeWidth={factor * (active ? 2 : 1.5)} strokeDasharray={edge.negated ? '5 5' : undefined}
-            markerEnd={'url(#arrow-' + color + ')'}
-            d={`M${a.x} ${a.y} Q${cx} ${cy} ${b.x + (cx - b.x)*stop} ${b.y + (cy - b.y)*stop}`}>
-            <title>{edge.negated ? 'Negated · ' : ''}{edge.predicate}</title>
-          </path>
+          const label = (edge.negated ? 'NOT ' : '') + edge.predicate
+          const description = names.get(edge.subject) + ' ' + label + ' → ' + names.get(edge.object)
+          const size = Math.min(204, label.length * 7.2 + 24)
+          return <g key={edge.id} role="button" tabIndex={0} aria-label={description}
+            aria-pressed={focused === edge.id} className="graph-edge" color={colors[color]}
+            onClick={() => { if (!moved.current) select(edge.subject, edge.id) }}
+            onKeyDown={e => { if (['Enter', ' '].includes(e.key)) { e.preventDefault(); select(edge.subject, edge.id) } }}>
+            <title>{description}</title>
+            <path d={path} fill="none" stroke="transparent" strokeWidth={18}/>
+            <path d={path} fill="none" stroke="currentColor" strokeWidth={active ? 2 : 1.5}
+              strokeDasharray={edge.negated ? '5 5' : undefined} markerEnd={'url(#arrow-' + color + ')'}/>
+            <rect x={x - size/2} y={y-13} width={size} height="26" rx="12" stroke="currentColor"
+              strokeOpacity={active ? .62 : .28}/>
+            <text x={x} y={y+4.5} textAnchor="middle">{label.length > 25 ? label.slice(0,24) + '…' : label}</text>
+          </g>
         })}
-        {nodes.map(n => {
+        {data.nodes.map(n => {
           const { x, y } = points.get(n.id)!
           const active = selected === n.id
-          const label = n.name.length > 20 ? n.name.slice(0, 18) + '…' : n.name
-          return <g key={n.id} transform={`translate(${x} ${y}) scale(${factor})`} role="button" tabIndex={0}
-            aria-label={n.name} aria-pressed={active} className="concept-node"
+          const near = adjacent.get(selected)?.has(n.id)
+          const lines = splitLabel(n.name)
+          return <g key={n.id} transform={`translate(${x} ${y})`} role="button" tabIndex={0}
+            aria-label={n.name} aria-pressed={active} className="concept-node" color={palette[n.kind]}
+            opacity={active || near ? 1 : .74}
             onClick={() => { if (!moved.current) select(n.id) }}
             onKeyDown={e => { if (['Enter', ' '].includes(e.key)) { e.preventDefault(); select(n.id) } }}>
-            <title>{n.name}</title>
-            <rect x="-22" y="-18" width="44" height="58" fill="transparent"/>
-            {active && <circle r="25" fill="#5fddff12" stroke="#65def944"/>}
-            <circle r={active ? 16 : 11} fill="#101d30" stroke="currentColor"/>
-            <circle r={active ? 7 : 4.5} fill="currentColor"/>
-            <text textAnchor="middle" y={active ? 42 : 32}>{label}</text>
+            <title>{n.name} · {n.kind}</title>
+            {active && <rect x="-110" y="-32" width="220" height="64" rx="18" fill="#65def919"/>}
+            <rect x="-105" y="-27" width="210" height="54" rx="13"
+              fill={active ? '#102a3b' : '#101a2a'} stroke={active ? '#66defd' : 'currentColor'}
+              strokeWidth={active ? 2 : 1.25} strokeOpacity={active || near ? 1 : .6}/>
+            <circle cx="-86" r="5" fill="currentColor"/>
+            {lines.map((line, i) => <text key={i} x="-71" y={5 + (i - (lines.length-1)/2)*18}
+              textLength={line.length > 19 ? 161 : undefined} lengthAdjust="spacingAndGlyphs">{line}</text>)}
           </g>
         })}
       </g>
     </svg>
-    <div className="map-tools">
-      <button title="Zoom in" aria-label="Zoom in" onClick={() => zoom(1.3)}><Plus/></button>
-      <button title="Zoom out" aria-label="Zoom out" onClick={() => zoom(1/1.3)}><Minus/></button>
-      <button title="Fit graph" aria-label="Fit graph" onClick={() => setView(home)}><Focus/></button>
+    <div className="map-footer">
+      <div className="graph-legend">
+        {Object.entries(palette).map(([kind, color]) =>
+          <span key={kind}><i style={{ background: color }}/>{kind}</span>)}
+      </div>
+      <div className="map-tools">
+        <button title="Zoom in" aria-label="Zoom in" onClick={() => zoom(1.3)}><Plus/></button>
+        <button title="Zoom out" aria-label="Zoom out" onClick={() => zoom(1/1.3)}><Minus/></button>
+        <button title="Fit graph" aria-label="Fit graph" onClick={() => setView(home)}><Focus/></button>
+      </div>
     </div>
   </div>
 }
 
-function Inspector({ data, selected, select, open }: {
-  data: GraphData; selected: number; select: (id: number) => void; open: (id: number) => void
+function Inspector({ data, selected, select, focused, open }: Selection & {
+  open: (id: number) => void
 }) {
+  const [matches, setMatches] = useState<{ id: number; name: string; score: number }[]>([])
+  const [unavailable, setUnavailable] = useState(false)
   const [info, setInfo] = useState<Neighborhood>()
   const [error, setError] = useState(false)
   useEffect(() => {
@@ -181,16 +151,22 @@ function Inspector({ data, selected, select, open }: {
     get<Neighborhood>('graph/concepts/' + selected).then(n => {
       if (live) setInfo(n)
     }).catch(() => { if (live) setError(true) })
+    get<typeof matches>('graph/concepts/' + selected + '/similar').then(items => {
+      if (live) setMatches(items)
+    }).catch(() => { if (live) setUnavailable(true) })
     return () => { live = false }
   }, [selected, data])
   const names = new Map(data.nodes.map(n => [n.id, n.name]))
   const direct = data.edges.filter(e => e.subject === selected || e.object === selected)
+  direct.sort((a,b) => Number(b.id === focused) - Number(a.id === focused))
+  const aliases = info?.aliases.filter(a => a !== names.get(selected)) ?? []
   const indirect = info?.neighbors.filter(n => n.hops === 2) ?? []
   return <aside className="graph-detail" aria-label="Concept details">
     <select aria-label="Select concept" value={selected} onChange={e => select(Number(e.target.value))}>
       {[...data.nodes].sort((a,b) => a.name.localeCompare(b.name)).map(n =>
         <option key={n.id} value={n.id}>{n.name}</option>)}
     </select>
+    {!!aliases.length && <div className="aliases">Also recorded as {aliases.join(' · ')}</div>}
     <div className="graph-kicker">Explicit relationships · {direct.length}</div>
     {error && <p role="alert">Could not load the evidence.</p>}
     {direct.map(edge => {
@@ -201,7 +177,7 @@ function Inspector({ data, selected, select, open }: {
         {!!edge.conflicts.length && <div className="conflict">Conflicting evidence</div>}
         {term(edge.subject)} <span className={'verb' + (edge.negated ? ' conflict' : '')}>
           {edge.negated ? 'NOT ' : ''}{edge.predicate} →</span> {term(edge.object)}
-        {evidence && <details>
+        {evidence && <details open={edge.id === focused || undefined}>
           <summary>Evidence ({evidence.length})</summary>
           {evidence.map((s,i) => <div className="graph-source" key={i}>
             <blockquote>“{s.quote}”</blockquote>
@@ -218,6 +194,13 @@ function Inspector({ data, selected, select, open }: {
         <button key={n.id} onClick={() => select(n.id)}>{n.name}</button>)}</div>
       <small>Connected by a path. No direct claim is implied.</small>
     </>}
+    {!!matches.length && <>
+      <div className="graph-kicker">Similar names</div>
+      <div className="nearby">{matches.map(n =>
+        <button key={n.id} onClick={() => select(n.id)}>{n.name} · {n.score.toFixed(2)}</button>)}</div>
+      <small>Local cosine similarity only. These records remain separate.</small>
+    </>}
+    {unavailable && <small>Local name comparison unavailable.</small>}
   </aside>
 }
 
@@ -225,7 +208,12 @@ export function KnowledgeGraph({ count, open, busy }: {
   count: number; open: (id: number) => void; busy: boolean
 }) {
   const [data, setData] = useState<GraphData>()
-  const [choice, select] = useState<number>()
+  const [choice, choose] = useState<number>()
+  const [focused, focus] = useState<number>()
+  function select(id: number, edge?: number) {
+    choose(id)
+    focus(edge)
+  }
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -261,7 +249,8 @@ export function KnowledgeGraph({ count, open, busy }: {
     void load()
     return () => { live = false }
   }, [count, revision, busy])
-  const selected = choice ?? data?.nodes[0]?.id
+  const diagram = useMemo(() => data && layout(data), [data])
+  const selected = choice ?? diagram?.hub
   async function backfill() {
     setLoading(true); setError(''); setMessage('')
     try {
@@ -282,9 +271,9 @@ export function KnowledgeGraph({ count, open, busy }: {
       {data && <div className="graph-counts"><span><b>{data.nodes.length}</b> concepts</span>
         <span><b>{data.edges.length}</b> relationships</span></div>}
     </div>
-    {data && selected !== undefined ? <div className="graph-body">
-      <NetworkMap data={data} selected={selected} select={select}/>
-      <Inspector key={selected} data={data} selected={selected} select={select} open={open}/>
+    {data && diagram && selected !== undefined ? <div className="graph-body">
+      <NetworkMap diagram={diagram} focused={focused} data={data} selected={selected} select={select}/>
+      <Inspector key={selected + '-' + focused} focused={focused} data={data} selected={selected} select={select} open={open}/>
     </div> : <div className="graph-empty">
       {scanning ? 'Checking saved evidence locally…' : !data ? (error ? 'Graph unavailable' : 'Loading graph…')
         : !count ? 'Research a question to start building your graph.'
