@@ -17,9 +17,15 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 
 Open **Knowledge**. The graph shows concepts and directed relationships above the saved answers. Drag the map to pan, use the wheel or zoom buttons, and use **Fit graph** to reset the view. Select a node or use the concept menu. Follow a connected concept or a two-hop neighbor. A path shows connectivity and carries no new assertion.
 
-Expand **Evidence** on a relationship to read the matched words. **Original excerpt** shows the surrounding text. The entry button opens the saved answer with the original citation number. Orange links indicate potential conflicts. A dashed arrow and a NOT label indicate explicit negation. AIG retains both claims without choosing a winner.
+Select a labeled arrow to open its evidence, or expand **Evidence** in the inspector to read the matched words. **Original excerpt** shows the surrounding text. The entry button opens the saved answer with the original citation number. Orange links indicate potential conflicts. A dashed arrow and a NOT label indicate explicit negation. AIG retains both claims without choosing a winner.
 
 New generated answers request up to 12 candidate triples in the existing Groq response. AIG accepts only supported sentence patterns from the sources actually cited. A valid answer may yield no relationships. Direct recall, graph viewing and traversal make zero external calls.
+
+### Names and graph upgrades
+
+The map colors entities, concepts, properties and events separately. Selecting a node highlights its immediate neighbors. The inspector lists other recorded spellings. For example, “A black hole” and “Black holes” share the name **Black Hole**. AIG preserves modifiers such as “supermassive”. **Similar names** appears when the installed local MiniLM model finds same-category candidates with cosine similarity of at least 0.78. A score alone never merges records.
+
+For an existing Phase 2C installation, stop the old server, rebuild the frontend and start the updated backend using the commands below. On first startup AIG saves and verifies a full SQLite copy under `backups/` beside the database. It archives the original graph in three `legacy_*` tables and consolidates the working graph in one transaction. An error stops the upgrade. Check write permissions and available disk space before retrying. Keep backups private. Older graph IDs can change, so refresh open tabs. Answers, citation numbers, research history and memory vectors survive the upgrade. Later restarts skip consolidation.
 
 ### Index earlier answers
 
@@ -87,7 +93,7 @@ Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpo
 
 ## Verify
 
-After the graph visibility fix, **90 backend tests passed, 0 failed**. The production build succeeded. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
+After graph consolidation, **118 backend tests passed, 0 failed**. The production build succeeded. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
@@ -115,16 +121,17 @@ To verify in a browser without spending provider quota, use a question already i
 ### Graph checks without provider quota
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q backend/tests/test_graph.py
+.\.venv\Scripts\python.exe -m pytest -q backend/tests/test_graph.py backend/tests/test_resolution.py
 Invoke-RestMethod -Uri 'http://127.0.0.1:8010/api/graph'
 ```
 
-The first command runs 35 isolated cases. The second reads the running server and returns nodes, edges and the pending entry count. A fresh database returns empty lists and zero pending entries.
+The first command runs 63 isolated cases. The second reads the running server and returns nodes, edges and the pending entry count. A fresh database returns empty lists and zero pending entries.
 
 ## API
 
-- GET /api/graph returns concept IDs and names, explicit edges with polarity and conflict IDs, and the pending count.
-- GET /api/graph/concepts/{id}?depth=2&direction=both returns hop distances and original evidence for incident edges. Depth accepts 1–3 and direction accepts `in`, `out` or `both`. Direction filters traversal. The evidence inspector always covers all direct claims.
+- GET /api/graph returns concept IDs, names and display categories, explicit edges with polarity and conflict IDs, and the pending count.
+- GET /api/graph/concepts/{id}?depth=2&direction=both returns aliases, hop distances and original evidence for incident edges. Depth accepts 1–3 and direction accepts `in`, `out` or `both`. Direction filters traversal. The evidence inspector always covers all direct claims.
+- GET /api/graph/concepts/{id}/similar returns at most three local name matches. An unavailable encoder can return 503 without blocking graph inspection.
 - POST /api/graph/local scans the next three locally unchecked entries and returns the number scanned, supported matches and whether more remain.
 - POST /api/graph/backfill?limit=3 processes one batch of 1–3 pending entries. Missing credentials, a busy indexer and extraction failure return 503, 409 and 502 respectively.
 
@@ -139,6 +146,8 @@ The first command runs 35 isolated cases. The second reads the running server an
 | --- | --- |
 | [backend/main.py](backend/main.py) | Configuration, FastAPI routes, local lookup and provider preflight |
 | [backend/store.py](backend/store.py) | SQLite records, transactions, lineage, vectors and distinct URL counts |
+| [backend/entities.py](backend/entities.py) | Canonical names, reviewed aliases, types and predicate labels |
+| [frontend/src/graphLayout.ts](frontend/src/graphLayout.ts) | Component layout and edge label placement |
 | [backend/graph.py](backend/graph.py) | Triple validation, directed NetworkX graph, conflict detection and bounded traversal |
 | [frontend/src/Graph.tsx](frontend/src/Graph.tsx) | Interactive map, evidence inspector and indexing control |
 | [backend/semantic.py](backend/semantic.py) | Offline MiniLM, normalization, ranking and intent checks |

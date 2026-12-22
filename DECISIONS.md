@@ -1,5 +1,13 @@
 # AIG decisions
 
+## Graph identity and consolidation
+
+**Identity.** A deterministic comparison key makes ingestion and migration agree. Use a small English count-noun vocabulary and reviewed aliases so suffix stripping cannot turn “Mars” into “Mar”. Keep qualifying words. Store every distinct accepted surface form in `concept_aliases`. Earlier versions retained only the node name and source quotes, so some historical spellings exist only in the quotes. Category labels use heuristics for display and comparison.
+
+**Name comparison.** Reuse the installed MiniLM encoder. Cache normalized name vectors per process on demand under a separate lock so encoding does not hold the network lock. Rank other nodes in the same category by cosine similarity. The top three at or above 0.78 are review suggestions. This heuristic threshold is independent of question recall. Even equal vectors have no write path. No new model or external request is required.
+
+**Upgrade.** An existing concepts table without `concept_aliases` triggers an immediate SQLite transaction. A second connection backs up the database before any schema changes. Integrity and foreign key checks must pass. Rename the three original graph tables to preserve the audit trail, then rebuild signed edges and union evidence by entry, citation number and quote. Archive invalid endpoints and collapsed self-loops without publishing those edges. Commit the schema marker with the data. A failed upgrade rolls back, and a successful one runs once. The archive and private backup consume additional disk space. Stop old processes before upgrading because graph IDs may change.
+
 ## Phase 2C evidence-backed graph
 
 **Cost and separation.** Groq proposes one bounded JSON array after the cited answer under an AIG_GRAPH marker. Only the final accepted draft can supply metadata. The ordinary answer validator sees the plain text, and graph validation sees only cited sources. This avoids a second completion per answer. An absent or invalid metadata section can leave the entry pending. Exact recall and direct semantic reuse bypass extraction.
@@ -12,7 +20,7 @@
 
 **Network.** SQLite is authoritative. NetworkX loads a MultiDiGraph on startup. On graph reads a lock protects the addition of relationships with IDs beyond the last loaded ID. This assumes append-only writes. Parallel predicates and both polarities are allowed. Traversal reads a directed, reversed or undirected view for up to three hops. It never asserts a new edge.
 
-**Display.** The SVG map groups branches around high-degree nodes. Spatial distance is a layout choice. The inspector distinguishes direct statements from two-hop reachability. Only the selected node's direct evidence is fetched. The overview still returns the whole topology and is intended for small libraries. See [AI concepts](AI_CONCEPTS.md) for validation and conflict limits.
+**Display.** The SVG map places each connected component in a separate band. Breadth-first layers start at a high-degree node. Curved arrows and staggered predicate labels separate parallel claims. Selecting an arrow moves its evidence to the top of the inspector. Spatial distance is a layout choice. The inspector distinguishes direct statements from two-hop reachability. Only the selected node's direct evidence is fetched. The overview still returns the whole topology and is intended for small libraries. See [AI concepts](AI_CONCEPTS.md) for validation and conflict limits.
 
 ## Phase 2B semantic memory
 

@@ -2,6 +2,14 @@
 
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
+## Phase 2C refinement — Graph quality
+
+- [5503da5](https://github.com/Ahsan-Tq/AIG/commit/5503da5d5f1daf662a38b22b3e012e2dfd21c408) added bounded local recovery from saved citations on opening Knowledge.
+- [d7dea31](https://github.com/Ahsan-Tq/AIG/commit/d7dea313ed5dcc032ba7823010c4abff6d69508c) added canonical names, stored aliases, local duplicate suggestions, stricter extraction and transactional consolidation. A verified SQLite backup precedes the upgrade. Original graph tables remain available for auditing.
+- [71d04d5](https://github.com/Ahsan-Tq/AIG/commit/71d04d58e7cdc5fd48675d41cf171badc90ff2e3) added layered navigation, typed nodes, labeled arrows and direct evidence selection.
+
+**Verification.** 118 backend tests passed and the production build succeeded. Browser checks covered stored claims and evidence. See [upgrade guidance](README.md#names-and-graph-upgrades) before restarting older installations.
+
 ## Phase 2C — Semantic network and knowledge graph
 
 - [590a063](https://github.com/Ahsan-Tq/AIG/commit/590a063e8abfbc3b2609f14bdbe6c7b4ba4e53e5) added extraction in the answer response, persistent triples, original evidence references, a directed NetworkX multigraph, bounded traversal, conflict flags and manual backfill.

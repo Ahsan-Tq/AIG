@@ -121,13 +121,27 @@ Information extraction identifies structured claims in prose. AIG asks the confi
 
 **Limits.** This conservative English grammar misses complex sentences and relationships expressed by paraphrase. Literal support cannot establish the truth of a source, resolve all context or guarantee correct argument boundaries. A valid answer can leave the graph unchanged. Each batch is capped at 12 proposed claims and backfill sees only bounded excerpts.
 
-## Entity resolution and deduplication — limited normalization implemented
+## Entity resolution and canonicalization — implemented
 
-Entity resolution tries to identify multiple mentions of the same concept. AIG uses deterministic matching. `concept` in [graph.py](backend/graph.py) normalizes Unicode to NFC, collapses whitespace, case-folds and removes a leading English article from the comparison key. A predicate dictionary maps supported verb forms to a common label and separates explicit negation. `Store.save_relationships` reuses unique nodes and signed edges and appends distinct evidence. This connects new entries at shared nodes without adding speculative similarity edges.
+A canonical name gives different mentions of one idea a common label. Entity resolution decides which mentions should share a node. In [entities.py](backend/entities.py), `clean` removes wrapping formatting, collapses whitespace and strips one leading English article. `resolve` applies Unicode normalization, case folding, selective singularization of a head noun and a reviewed alias dictionary. For example, “A black hole” and “Black holes” resolve to **Black Hole**. “Supermassive Black Hole” keeps its modifier. `Store._node` records surface forms and reuses the unique canonical key.
 
-**Verification.** `test_incremental_dedup_restart_and_directed_traversal` and `test_bounded_backfill_and_lineage` passed. Variants of Earth and the Sun shared nodes. Reusing the same original source did not duplicate its evidence.
+**Classification and extraction.** Rules for properties, events, known entities and naming patterns give the map four display categories, with concept as the default. `predicate_label` maps simple property statements to “has property” and shortens named roles. The prompt, `concept` and `validate` in [graph.py](backend/graph.py) constrain proposals to source wording and reject incomplete endings, dangling phrases, ambiguous bare numbers and equivalent endpoints. `index_local` can recover explicit statements from stored excerpts without contacting a provider.
 
-**Limits.** Aliases and synonyms can remain separate. Homonyms or case-sensitive terms can merge. No embedding threshold creates a relationship.
+**Verification and limits.** The resolution, near-miss, type and weak-endpoint cases in [test_resolution.py](backend/tests/test_resolution.py) passed. These are English heuristics. They can miss aliases, misclassify names and conflate homonyms. An excerpt without final punctuation can lose a valid claim. Inspection of the original wording remains important.
+
+## Semantic similarity for duplicate review — implemented
+
+A local embedding represents a name as a vector. Nearby vectors can identify candidate aliases, including terms with different wording. Related objects may also have high similarity. `KnowledgeGraph.similar` caches name vectors from the existing local MiniLM encoder and computes the dot product of unit vectors, equivalent to cosine similarity. The API returns at most three same-category names scoring at least 0.78. The inspector offers navigation to each separate record. No score writes an edge or merges records.
+
+**Verification and limits.** `test_identical_vectors_are_only_suggestions` passed with cosine 1.0, unchanged topology, cache reuse and a simulated encoder outage. A local rehearsal used the installed encoder. The threshold has no measured precision or recall. Category filtering and short, ambiguous names can hide real duplicates. The first comparison can take time while the model loads.
+
+## Knowledge graph consolidation — implemented
+
+Consolidation maps repeated nodes to a common identity and groups equivalent assertions while retaining each supporting observation. [Store._consolidate](backend/store.py) reuses the same node and edge rules as new research. Subject, predicate, object and polarity define a claim. Distinct original entry, citation and quote combinations survive deduplication. Opposing claims remain separate. A verified pre-upgrade backup and the legacy tables preserve historical triples, including those excluded from the working graph because they collapse to self-loops or have unusable endpoints.
+
+**Verification and limits.** `test_upgrade_and_repeat_startup`, `test_failure_does_not_change_original` and `test_archive_truncated_decimal_but_keep_explicit_property` passed. Reopening preserved the same logical database. Updating the alias dictionary later would require a separate migration for indexed records. Existing claims are not all re-extracted. Consolidation cannot settle disputes or reconstruct missing original text.
+
+**Visualization.** [graphLayout.ts](frontend/src/graphLayout.ts) uses breadth-first layers per component. [Graph.tsx](frontend/src/Graph.tsx) marks immediate neighbors and opens supporting quotes on edge selection. Browser checks confirmed a merged edge displayed five supporting records. Dense components can still have crossings and require zoom.
 
 ## Graph traversal — bounded breadth-first search implemented
 
@@ -147,4 +161,4 @@ Contradiction tracking preserves disputed claims for review. In [graph.py](backe
 
 ## Reproduce the checks
 
-Follow the [setup and verification instructions](README.md#verify). The named tests are in [test_api.py](backend/tests/test_api.py), [test_config.py](backend/tests/test_config.py), [test_semantic.py](backend/tests/test_semantic.py) and [test_graph.py](backend/tests/test_graph.py). External providers are mocked. See [AI usage](AI_USAGE.md) for the verification boundaries.
+Follow the [setup and verification instructions](README.md#verify). The named tests are in [test_api.py](backend/tests/test_api.py), [test_config.py](backend/tests/test_config.py), [test_semantic.py](backend/tests/test_semantic.py) [test_graph.py](backend/tests/test_graph.py) and [test_resolution.py](backend/tests/test_resolution.py). External providers are mocked. See [AI usage](AI_USAGE.md) for the verification boundaries.

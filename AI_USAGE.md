@@ -16,6 +16,10 @@ The pinned all-MiniLM-L6-v2 model embeds questions and answers locally on CPU. A
 
 For a related question, the configured language model can receive the question and saved excerpts. When more information is needed, Tavily receives the question and the model receives numbered excerpts. A correction request may include the draft. The default chat endpoint is Groq with `openai/gpt-oss-120b`. The user should avoid submitting private material and check source support before relying on an explanation.
 
+## Graph refinement
+
+Codex implemented normalization, curated equivalences, candidate ranking, evidence consolidation, graph layout and regression tests. The extraction instructions ask Groq to preserve modifiers and polarity and skip fragments. The local validator enforces a limited grammar. MiniLM compares names locally. Neither model has authority to join two records based on similarity. Review changes to alias rules against examples and counterexamples before expanding them.
+
 ## Graph extraction
 
 For newly generated explanations, Groq is asked to append at most 12 structured candidate claims to the same response. Direct recall and graph traversal stay local. Codex added a local fallback for saved answers missing graph metadata. Opening Knowledge scans a bounded batch of stored citations with deterministic text rules. Only the optional Groq review sends those excerpts to the configured language model. Each click covers up to three entries in one request. AIG validates candidate text and original references before storing edges. Humans should review disputed evidence and decide whether a source is reliable.
@@ -24,6 +28,8 @@ For newly generated explanations, Groq is asked to append at most 12 structured 
 
 | Check | Evidence | Boundary |
 | --- | --- | --- |
+| Graph refinement | 118 backend tests passed, zero failed. TypeScript and Vite built successfully. One existing Starlette TestClient warning remains. | Mocked search and generation. Temporary databases tested rollback, repeat startup, signed claims, aliases and deliberately identical vectors. |
+| Local upgrade and browser | Compared the upgraded research, citations, lineage, vectors and archived graph with the SQLite backup. Inspected a merged edge with five evidence records and tested selection, zoom and fit. | Used saved local research and the installed MiniLM model. No live Groq or Tavily calls. This checks preservation and interaction, without evaluating provider accuracy. |
 | Local indexing fix | 90 backend tests passed and the production build passed. Browser checks confirmed that previously unindexed citations appeared as selectable relationships. | Local extraction used stored excerpts without external provider calls. Matching a quote does not verify that the source is correct. |
 | Phase 2C suite | 87 backend tests passed, including 32 graph cases. TypeScript and the production build passed. | Real local MiniLM and mock external providers. One Starlette TestClient deprecation warning remains. |
 | Phase 2C browser | An isolated fixture showed four concepts and three edges after fresh research and seven of each after one backfill. Pan, zoom, fit, selection, conflict labels, original citations and two-hop navigation were exercised. | Synthetic statements included deliberate contradictions. A mismatched proposal was withheld from the graph while the separately citation-validated answer remained available. These checks do not evaluate factual accuracy. |
