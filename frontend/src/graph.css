@@ -78,3 +78,17 @@ main:has(.knowledge-graph) { max-width: 1160px; }
   .graph-counts { gap: 12px; }
   .graph-header, .graph-actions { padding: 16px; }
 }
+.branches { position: relative; border-bottom: 1px solid var(--line); padding: 12px 20px; color: #aec1d7; font-size: 13px; }
+.branches details { padding: 0; border: 0; margin: 0; }
+.branches summary { cursor: pointer; padding: 6px 0; color: #c5c4ff; }
+.branches summary svg { display: inline; margin-right: 5px; }
+.branches summary span { color: var(--muted); padding-left: 6px; }
+.branches p { font-size: 12px; margin: 6px 0; }
+.branches ul { list-style: none; padding-left: 12px; border-left: 1px solid #293449; }
+.branches > details > ul { max-height: 320px; overflow: auto; }
+.folder-line { position: relative; }
+.folder-line summary { padding-right: 65px; }
+.focus-branch { position: absolute; right: 8px; top: 3px; padding: 3px 8px; border-radius: 6px; background: #172538; }
+.focus-branch:hover, .focus-branch[aria-pressed=true], .branches .member, .all-network { color: var(--cyan); }
+.branches .member { padding: 4px 0; text-align: left; }
+.all-network { padding: 6px 0; }

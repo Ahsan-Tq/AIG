@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, BookOpen, Focus, LoaderCircle, Minus, Network, Plus, ScanLine } from 'lucide-react'
 import { get } from './api'
 import './graph.css'
+import { Branches, type Branch } from './Branches'
 
 import { layout, type GraphData, type Point } from './graphLayout'
 
@@ -208,6 +209,7 @@ export function KnowledgeGraph({ count, open, busy }: {
   count: number; open: (id: number) => void; busy: boolean
 }) {
   const [data, setData] = useState<GraphData>()
+  const [branch, setBranch] = useState<Branch>()
   const [choice, choose] = useState<number>()
   const [focused, focus] = useState<number>()
   function select(id: number, edge?: number) {
@@ -239,7 +241,7 @@ export function KnowledgeGraph({ count, open, busy }: {
       if (!live) return
       try {
         const graph = await get<GraphData>('graph')
-        if (live) setData(graph)
+        if (live) { setData(graph); setBranch(undefined) }
       } catch {
         if (live) setError('Could not load the graph.')
       } finally {
@@ -249,8 +251,15 @@ export function KnowledgeGraph({ count, open, busy }: {
     void load()
     return () => { live = false }
   }, [count, revision, busy])
-  const diagram = useMemo(() => data && layout(data), [data])
-  const selected = choice ?? diagram?.hub
+  const visible = useMemo(() => {
+    if (!data || !branch) return data
+    const ids = new Set(branch.concepts)
+    const edges = data.edges.filter(e => ids.has(e.subject) || ids.has(e.object))
+    const context = new Set(edges.flatMap(e => [e.subject, e.object]))
+    return { ...data, edges, nodes: data.nodes.filter(n => context.has(n.id)) }
+  }, [data, branch])
+  const diagram = useMemo(() => visible && layout(visible), [visible])
+  const selected = choice ?? branch?.concepts[0] ?? diagram?.hub
   async function backfill() {
     setLoading(true); setError(''); setMessage('')
     try {
@@ -271,9 +280,15 @@ export function KnowledgeGraph({ count, open, busy }: {
       {data && <div className="graph-counts"><span><b>{data.nodes.length}</b> concepts</span>
         <span><b>{data.edges.length}</b> relationships</span></div>}
     </div>
-    {data && diagram && selected !== undefined ? <div className="graph-body">
-      <NetworkMap diagram={diagram} focused={focused} data={data} selected={selected} select={select}/>
-      <Inspector key={selected + '-' + focused} focused={focused} data={data} selected={selected} select={select} open={open}/>
+    {data && <Branches data={data} current={branch} choose={(folder, id) => {
+      setBranch(folder); choose(id); focus(undefined)
+    }}/>}
+    {data && visible && diagram && selected !== undefined ? <div className="graph-body">
+      <NetworkMap key={branch?.id} diagram={diagram} focused={focused} data={visible} selected={selected} select={select}/>
+      <Inspector key={selected + '-' + focused} focused={focused} data={data} selected={selected} select={id => {
+        if (!visible.nodes.some(n => n.id === id)) setBranch(undefined)
+        select(id)
+      }} open={open}/>
     </div> : <div className="graph-empty">
       {scanning ? 'Checking saved evidence locally…' : !data ? (error ? 'Graph unavailable' : 'Loading graph…')
         : !count ? 'Research a question to start building your graph.'
