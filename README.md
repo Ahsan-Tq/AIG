@@ -13,6 +13,12 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 3. For a related question, Groq checks saved source excerpts first. If they are insufficient, AIG can search once with Tavily. A miss with no candidates or **Research again** starts with web search.
 4. AIG validates the citation numbers against the supplied excerpts before saving a new explanation. Expand the sources to check factual support yourself. Valid numbers alone cannot establish that a claim is true.
 
+## Browse hierarchical memory
+
+Open **Knowledge → Browse domains**. Expand any of the eight organizational roots, then a category or subcategory. Counts include distinct concepts below each branch. A concept may appear in several domains. Select **Focus** to see a branch and its immediate factual connections. Select an arrow for evidence, then **All knowledge** to restore the complete map. Header totals always refer to the whole graph.
+
+On upgrade, rebuild the frontend and restart the server. Refresh any cached page. SQLite verifies a backup beside the existing database under `backups/` before classifying the saved graph once. New verified triples extend the hierarchy in the same transaction. Classification uses local topic cues and supported definitions. Unrecognized topics fall under Everyday & General Knowledge. Answers with no supported triples remain searchable without creating placeholder nodes.
+
 ## Explore the graph
 
 Open **Knowledge**. The graph shows concepts and directed relationships above the saved answers. Drag the map to pan, use the wheel or zoom buttons, and use **Fit graph** to reset the view. Select a node or use the concept menu. Follow a connected concept or a two-hop neighbor. A path shows connectivity and carries no new assertion.
@@ -93,7 +99,7 @@ Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpo
 
 ## Verify
 
-After graph consolidation, **118 backend tests passed, 0 failed**. The production build succeeded. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
+After hierarchical memory, **133 backend tests passed, 0 failed**. The production build succeeded. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
@@ -121,14 +127,15 @@ To verify in a browser without spending provider quota, use a question already i
 ### Graph checks without provider quota
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q backend/tests/test_graph.py backend/tests/test_resolution.py
+.\.venv\Scripts\python.exe -m pytest -q backend/tests/test_graph.py backend/tests/test_resolution.py backend/tests/test_taxonomy.py
 Invoke-RestMethod -Uri 'http://127.0.0.1:8010/api/graph'
 ```
 
-The first command runs 63 isolated cases. The second reads the running server and returns nodes, edges and the pending entry count. A fresh database returns empty lists and zero pending entries.
+The first command runs 78 isolated cases. The second reads the running server and returns nodes, edges and the pending entry count. A fresh database returns empty lists and zero pending entries.
 
 ## API
 
+- GET /api/graph/hierarchy returns the eight nested roots with direct and descendant concept IDs and organizational relation type `belongs_to`.
 - GET /api/graph returns concept IDs, names and display categories, explicit edges with polarity and conflict IDs, and the pending count.
 - GET /api/graph/concepts/{id}?depth=2&direction=both returns aliases, hop distances and original evidence for incident edges. Depth accepts 1–3 and direction accepts `in`, `out` or `both`. Direction filters traversal. The evidence inspector always covers all direct claims.
 - GET /api/graph/concepts/{id}/similar returns at most three local name matches. An unavailable encoder can return 503 without blocking graph inspection.

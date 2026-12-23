@@ -11,8 +11,9 @@ The original seven-day project plan is organized here by milestone. A completed 
 | Phase 2B — Semantic retrieval | Local MiniLM vectors, cosine ranking, narrow intent checks, saved-evidence synthesis and source lineage | Ten labeled retrieval cases, backfill and provenance tests, browser checks of match scores and answer origin |
 | Phase 2C — Evidence-backed network | Groq proposes triples, SQLite preserves evidence and NetworkX supports traversal. Knowledge displays explicit claims, related concepts and possible conflicts. | 32 graph tests and a browser exercise covering acquisition, backfill, navigation and original sources |
 | Phase 2C refinement — Entity resolution | Canonical names, stored aliases, advisory local similarity, backed-up graph upgrade and labeled arrows with evidence | 28 additional resolution and migration cases, repeated startup, a verified local upgrade and browser inspection |
+| Hierarchical memory | Eight roots, incremental classification, local category ranking and expandable branches | 15 taxonomy cases plus browser checks of focus, evidence and reset |
 
-The latest review ran 118 backend tests with no failures and a successful production build. Search and generation used test doubles. See the [changelog](CHANGELOG.md) and [AI concepts](AI_CONCEPTS.md) for implementation details and limits.
+The latest review ran 133 backend tests with no failures and a successful production build. Search and generation used test doubles. See the [changelog](CHANGELOG.md) and [AI concepts](AI_CONCEPTS.md) for implementation details and limits.
 
 ## Planned
 

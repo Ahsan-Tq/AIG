@@ -73,3 +73,9 @@ Two async interfaces separate search from synthesis. The default adapters use Ta
 Search returns up to five distinct HTTP(S) results with excerpts capped at 2,000 characters each. The model receives the numbered excerpts and question. One correction attempt can include the untrusted draft using the same evidence. A separate system message treats these as untrusted data. The model has no tools. The application resolves citation numbers against retrieved records and renders text through React. Source links lead to external sites.
 
 These constraints limit what untrusted text can do. They cannot guarantee a model will ignore all malicious prose or that a citation supports a claim. Numeric reference checks establish traceability. Evaluate factual support independently before relying on a saved explanation.
+
+## Hierarchical memory
+
+Keep categories in a separate parent-linked SQLite tree with many-to-many concept membership. This preserves canonical identity, signed claims and NetworkX traversal. New graph writes update only the participating endpoints. A first upgrade backs up the database and indexes prior claims transactionally. Organizational counts exclude duplicate descendants.
+
+Classification runs locally to avoid extra provider quota. Category agreement gives a small ranking preference after global thresholding. Preserve the strongest global match and continue validating citations. Category labels can be ambiguous and never provide factual support. A later evaluation should measure routing quality and latency on a larger library.

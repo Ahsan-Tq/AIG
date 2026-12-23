@@ -2,6 +2,12 @@
 
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
+## Hierarchical semantic memory
+
+- `6d0ef13` added eight organizational roots, local incremental classification, backed-up migration, hierarchical retrieval and 15 tests.
+- `c5fc414` added expandable domain navigation and a focused graph with original evidence.
+- 133 backend tests passed. The production build and browser verification passed. Refresh the page after restarting the upgraded backend.
+
 ## Phase 2C refinement — Graph quality
 
 - [5503da5](https://github.com/Ahsan-Tq/AIG/commit/5503da5d5f1daf662a38b22b3e012e2dfd21c408) added bounded local recovery from saved citations on opening Knowledge.

@@ -28,6 +28,7 @@ For newly generated explanations, Groq is asked to append at most 12 structured 
 
 | Check | Evidence | Boundary |
 | --- | --- | --- |
+| Hierarchical memory | Codex implemented and tested local classification, migration, traversal, ranking and branch controls. 133 tests passed and the production build succeeded. | External providers were mocked. A local database comparison and browser exercise checked real stored data, branch focus, original evidence and reset. No live search or generation was requested. |
 | Graph refinement | 118 backend tests passed, zero failed. TypeScript and Vite built successfully. One existing Starlette TestClient warning remains. | Mocked search and generation. Temporary databases tested rollback, repeat startup, signed claims, aliases and deliberately identical vectors. |
 | Local upgrade and browser | Compared the upgraded research, citations, lineage, vectors and archived graph with the SQLite backup. Inspected a merged edge with five evidence records and tested selection, zoom and fit. | Used saved local research and the installed MiniLM model. No live Groq or Tavily calls. This checks preservation and interaction, without evaluating provider accuracy. |
 | Local indexing fix | 90 backend tests passed and the production build passed. Browser checks confirmed that previously unindexed citations appeared as selectable relationships. | Local extraction used stored excerpts without external provider calls. Matching a quote does not verify that the source is correct. |

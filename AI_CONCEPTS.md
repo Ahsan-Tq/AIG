@@ -109,7 +109,7 @@ A semantic network represents concepts as nodes and their relationships as label
 
 **Verification.** `test_incremental_dedup_restart_and_directed_traversal` passed. The graph survived reopening, preserved multiple predicates and gained edges after initialization. [Graph.tsx](frontend/src/Graph.tsx) exposes totals, directed links and source inspection. Browser fixtures reached seven concepts and seven relationships after research and backfill.
 
-**Limits.** The graph supports inspection and traversal. It does not select evidence for the answer pipeline. The map's branch layout carries no semantic distance. The current overview sends the complete topology to the browser.
+**Limits.** The graph supports inspection and traversal. Category membership now contributes to candidate ranking. Factual paths do not establish answer support. The map's branch layout carries no semantic distance. The current overview sends the complete topology to the browser.
 
 ## Entity and relationship extraction — implemented with evidence checks
 
@@ -162,3 +162,17 @@ Contradiction tracking preserves disputed claims for review. In [graph.py](backe
 ## Reproduce the checks
 
 Follow the [setup and verification instructions](README.md#verify). The named tests are in [test_api.py](backend/tests/test_api.py), [test_config.py](backend/tests/test_config.py), [test_semantic.py](backend/tests/test_semantic.py) [test_graph.py](backend/tests/test_graph.py) and [test_resolution.py](backend/tests/test_resolution.py). External providers are mocked. See [AI usage](AI_USAGE.md) for the verification boundaries.
+
+## Hierarchical representation and taxonomy construction
+
+A taxonomy groups specific topics beneath broader ones. In [taxonomy.py](backend/taxonomy.py), `topics` matches English word patterns and retains the most specific matching paths. `classify` uses canonical names and immediate claim context. Positive type statements can add an open-ended subcategory from the object. Multiple domain paths may share a single concept. Unknown topics have a general fallback.
+
+[Store._organize](backend/store.py) creates missing paths under eight organizational roots and reuses parent-scoped labels. The unique `belongs_to` pair connects a concept to a category. The separate semantic network still represents signed factual claims with original evidence. A fresh installation contains no learned nodes. Each accepted claim extends memory without retraining or calling another provider.
+
+## Hierarchical traversal and category-aware information retrieval
+
+`taxonomy.tree` uses postorder traversal to combine sets of descendant concept IDs. [Branches.tsx](frontend/src/Branches.tsx) expands the hierarchy and [Graph.tsx](frontend/src/Graph.tsx) filters the map to incident factual edges. In the reverse direction, `Store.entry_topics` recursively follows parent pointers and links categories to saved entries through relationship evidence.
+
+[Memory.rank](backend/semantic.py) computes global cosine matches first. Matching query cues, category names or concept names identify relevant categories. Within equivalence groups, matching entries receive a 0.035 ranking bonus. The displayed cosine and minimum threshold stay unchanged. The top three retain the strongest global match. Exact recall remains first.
+
+**Verification and limits.** All 15 cases in [test_taxonomy.py](backend/tests/test_taxonomy.py) passed, including empty roots, minor items, unrelated domains, deep definitions, duplicate prevention, cross-domain ranking, word boundaries and restart. The rule set has limited English coverage. Context can misplace ambiguous terms and labels shared between branches can give unrelated entries a bonus. The bonus is heuristic. Full traversal and global scoring target small libraries. These checks do not measure open-domain classification accuracy.
