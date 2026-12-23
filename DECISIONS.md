@@ -79,3 +79,11 @@ These constraints limit what untrusted text can do. They cannot guarantee a mode
 Keep categories in a separate parent-linked SQLite tree with many-to-many concept membership. This preserves canonical identity, signed claims and NetworkX traversal. New graph writes update only the participating endpoints. A first upgrade backs up the database and indexes prior claims transactionally. Organizational counts exclude duplicate descendants.
 
 Classification runs locally to avoid extra provider quota. Category agreement gives a small ranking preference after global thresholding. Preserve the strongest global match and continue validating citations. Category labels can be ambiguous and never provide factual support. A later evaluation should measure routing quality and latency on a larger library.
+
+## Monochrome research workspace
+
+IBM Plex Mono is bundled locally. The animated canvas in `Orb.tsx` represents agent activity independently of graph size. The live research log continues to use server events. The portrait responds to pointer movement and changes speed during processing. Its animation stops offscreen and respects reduced motion.
+
+The Knowledge view loads Three.js on demand. `constellation.ts` places domains at separate anchors and recursively distributes their children along a spiral in local coordinates. Each canonical node has one rendered position. Its default position favors the smaller domain when membership overlaps. Focusing a different branch moves the point to its other location.
+
+`Space.tsx` batches points, factual segments and organizational outlines into three draw groups. The labels use a projected canvas overlay with collision checks. Idle scenes render on demand. Camera movement and new IDs observed between graph reads schedule finite animation frames. The pixel ratio is capped at 1.6. `Graph.tsx` retains the directed SVG map for keyboard users, missing WebGL 2 and context loss. Spatial distance carries no inferential meaning.

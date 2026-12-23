@@ -141,7 +141,9 @@ Consolidation maps repeated nodes to a common identity and groups equivalent ass
 
 **Verification and limits.** `test_upgrade_and_repeat_startup`, `test_failure_does_not_change_original` and `test_archive_truncated_decimal_but_keep_explicit_property` passed. Reopening preserved the same logical database. Updating the alias dictionary later would require a separate migration for indexed records. Existing claims are not all re-extracted. Consolidation cannot settle disputes or reconstruct missing original text.
 
-**Visualization.** [graphLayout.ts](frontend/src/graphLayout.ts) uses breadth-first layers per component. [Graph.tsx](frontend/src/Graph.tsx) marks immediate neighbors and opens supporting quotes on edge selection. Browser checks confirmed a merged edge displayed five supporting records. Dense components can still have crossings and require zoom.
+**Spatial visualization.** [constellation.ts](frontend/src/constellation.ts) assigns positions within nested domains based on category membership. [Space.tsx](frontend/src/Space.tsx) shows one particle per learned ID, including concepts with several possible positions. Selecting a branch changes the view without writing claims. Distances reflect display layout, independent of MiniLM similarity. Five layout tests covered empty roots, overlapping membership and deterministic placement across aspect ratios. Projected points can still overlap. The inspector and 2D map preserve access.
+
+**2D visualization.** [graphLayout.ts](frontend/src/graphLayout.ts) uses breadth-first layers per component. [Graph.tsx](frontend/src/Graph.tsx) marks immediate neighbors and opens supporting quotes on edge selection. Browser checks confirmed a merged edge displayed five supporting records. Dense components can still have crossings and require zoom.
 
 ## Graph traversal — bounded breadth-first search implemented
 

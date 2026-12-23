@@ -16,6 +16,12 @@ The pinned all-MiniLM-L6-v2 model embeds questions and answers locally on CPU. A
 
 For a related question, the configured language model can receive the question and saved excerpts. When more information is needed, Tavily receives the question and the model receives numbered excerpts. A correction request may include the draft. The default chat endpoint is Groq with `openai/gpt-oss-120b`. The user should avoid submitting private material and check source support before relying on an explanation.
 
+## Visual redesign
+
+Codex implemented the monochrome identity, procedural portrait, Three.js navigation, fallback and rendering checks from the written brief. The portrait contains decorative particles. The memory view uses recorded nodes and relationships. No hosted generation is needed to draw either view.
+
+A local RTX 3060 check used 10 concepts and six relationships at a drawing buffer of 1189 × 460. During one domain transition, 50 render submissions had a median interval of 16.6 ms and a 95th percentile of 17.2 ms. These are browser submission timings for one small graph. They cannot measure display latency or predict performance for large databases. Verification included desktop and narrow views, actual local recall, keyboard evidence inspection and simulated WebGL unavailability. The production build, 133 backend cases and five frontend layout cases passed. Hosted providers were mocked for tests.
+
 ## Graph refinement
 
 Codex implemented normalization, curated equivalences, candidate ranking, evidence consolidation, graph layout and regression tests. The extraction instructions ask Groq to preserve modifiers and polarity and skip fragments. The local validator enforces a limited grammar. MiniLM compares names locally. Neither model has authority to join two records based on similarity. Review changes to alias rules against examples and counterexamples before expanding them.

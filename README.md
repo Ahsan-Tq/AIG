@@ -15,21 +15,25 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 
 ## Browse hierarchical memory
 
-Open **Knowledge → Browse domains**. Expand any of the eight organizational roots, then a category or subcategory. Counts include distinct concepts below each branch. A concept may appear in several domains. Select **Focus** to see a branch and its immediate factual connections. Select an arrow for evidence, then **All knowledge** to restore the complete map. Header totals always refer to the whole graph.
+Open **Knowledge → Browse domains**. Expand any of the eight organizational roots, then a category or subcategory. Counts include distinct concepts below each branch. A concept may appear in several domains. Select **Focus** to move into a branch. **All knowledge** restores the complete map. Header totals always refer to the whole graph.
 
 On upgrade, rebuild the frontend and restart the server. Refresh any cached page. SQLite verifies a backup beside the existing database under `backups/` before classifying the saved graph once. New verified triples extend the hierarchy in the same transaction. Classification uses local topic cues and supported definitions. Unrecognized topics fall under Everyday & General Knowledge. Answers with no supported triples remain searchable without creating placeholder nodes.
 
 ## Explore the graph
 
-Open **Knowledge**. The graph shows concepts and directed relationships above the saved answers. Drag the map to pan, use the wheel or zoom buttons, and use **Fit graph** to reset the view. Select a node or use the concept menu. Follow a connected concept or a two-hop neighbor. A path shows connectivity and carries no new assertion.
+**Knowledge** opens the 3D memory network. Each glowing point represents one canonical concept. Solid lines connect recorded claims. Wire outlines show organizational groups and dashed empty outlines contain no acquired knowledge. Shared concepts move into the chosen branch. Hover to highlight, select a domain to move closer and select a point to inspect evidence. Zoom in for finer labels. **Inspect concept** provides a list when points overlap.
 
-Select a labeled arrow to open its evidence, or expand **Evidence** in the inspector to read the matched words. **Original excerpt** shows the surrounding text. The entry button opens the saved answer with the original citation number. Orange links indicate potential conflicts. A dashed arrow and a NOT label indicate explicit negation. AIG retains both claims without choosing a winner.
+Drag to orbit, right-drag to pan and scroll to zoom. With the 3D canvas focused, use the arrow keys to rotate, Shift with arrows to pan, plus or minus to zoom and Home to reset. Use **Browse domains** with Tab and Enter for branch access. Reduced motion preferences suppress the portrait animation and camera transitions.
+
+**2D** offers labeled arrows, direct keyboard selection with Enter or Space, pan and zoom. It activates automatically if WebGL 2 is unavailable. Follow connected concepts and two-hop neighbors in the inspector. A path indicates connectivity only.
+
+Select a labeled arrow to open its evidence, or expand **Evidence** in the inspector to read the matched words. **Original excerpt** shows the surrounding text. The entry button opens the saved answer with the original citation number. An exclamation mark on a 2D link and a conflict notice in the inspector flag disputed claims. A dashed arrow and a NOT label indicate explicit negation. AIG retains both claims without choosing a winner.
 
 New generated answers request up to 12 candidate triples in the existing Groq response. AIG accepts only supported sentence patterns from the sources actually cited. A valid answer may yield no relationships. Direct recall, graph viewing and traversal make zero external calls.
 
 ### Names and graph upgrades
 
-The map colors entities, concepts, properties and events separately. Selecting a node highlights its immediate neighbors. The inspector lists other recorded spellings. For example, “A black hole” and “Black holes” share the name **Black Hole**. AIG preserves modifiers such as “supermassive”. **Similar names** appears when the installed local MiniLM model finds same-category candidates with cosine similarity of at least 0.78. A score alone never merges records.
+The inspector identifies entities, concepts, properties and events. Selecting a node highlights its immediate neighbors. The inspector lists other recorded spellings. For example, “A black hole” and “Black holes” share the name **Black Hole**. AIG preserves modifiers such as “supermassive”. **Similar names** appears when the installed local MiniLM model finds same-category candidates with cosine similarity of at least 0.78. A score alone never merges records.
 
 For an existing Phase 2C installation, stop the old server, rebuild the frontend and start the updated backend using the commands below. On first startup AIG saves and verifies a full SQLite copy under `backups/` beside the database. It archives the original graph in three `legacy_*` tables and consolidates the working graph in one transaction. An error stops the upgrade. Check write permissions and available disk space before retrying. Keep backups private. Older graph IDs can change, so refresh open tabs. Answers, citation numbers, research history and memory vectors survive the upgrade. Later restarts skip consolidation.
 
@@ -98,6 +102,8 @@ Save the repository-root .env file as UTF-8 and restart the backend. Each settin
 Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpoints when upgrading an older .env. AIG cannot determine account billing status. It stops on quota errors without retries or fallback models. Keep keys server-side. The configured services receive their respective bearer keys. Search receives the question. The model receives the question and bounded excerpts. Avoid private data. Keep the unauthenticated server on loopback.
 
 ## Verify
+
+On Node 24 run `node --test frontend/constellation.test.mjs` for the five layout checks. For optional local diagnostics, build the frontend and run `node frontend/check-rendering.mjs`. Open [the fallback check](http://127.0.0.1:8010/no-webgl.html) and select Knowledge. Expect the 2D map. Open [the timing check](http://127.0.0.1:8010/frame-check.html), select Knowledge and click a domain. The footer measures intervals between render submissions during movement. Rebuild to remove the diagnostic pages before distributing the app.
 
 After hierarchical memory, **133 backend tests passed, 0 failed**. The production build succeeded. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
 

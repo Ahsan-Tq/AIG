@@ -2,6 +2,12 @@
 
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
+## Monochrome workspace and spatial memory
+
+- `6370853` introduced the local IBM Plex Mono interface, interactive research portrait, Three.js memory view and keyboard-accessible SVG fallback. Sandbox remains a placeholder.
+- `09006e7` added particle placement tests and local diagnostic pages for render timing and WebGL availability.
+- Refresh dependencies with `npm.cmd ci --prefix frontend`, rebuild and reload the page. The database and provider settings are unchanged.
+
 ## Hierarchical semantic memory
 
 - `6d0ef13` added eight organizational roots, local incremental classification, backed-up migration, hierarchical retrieval and 15 tests.
