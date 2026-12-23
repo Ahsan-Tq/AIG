@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowRight, Atom, Box, BrainCircuit, ChevronRight, Database, LoaderCircle,
-  Orbit, Search, Settings2, Telescope, X,
+  Orbit, Terminal, Settings2, Telescope, X,
 } from 'lucide-react'
-import '@fontsource-variable/manrope'
+import '@fontsource/ibm-plex-mono/latin-400.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
 import { get, research, type Entry, type Library, type Progress } from './api'
 import { Counter, Feed, Response } from './Panels'
-import { KnowledgeGraph } from './Graph'
+import { KnowledgeGraph, rememberGraph } from './Graph'
 import { Orb } from './Orb'
 import './style.css'
 
@@ -51,6 +52,7 @@ function App() {
   }
   useEffect(() => {
     void refresh()
+    void rememberGraph()
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
   }, [])
@@ -79,6 +81,7 @@ function App() {
   }
   function navigate(next: Page) {
     selection.current++
+    window.scrollTo(0,0)
     setPage(next)
     setSaved(undefined)
     setLoadError(false)
@@ -98,13 +101,13 @@ function App() {
   return <>
     <header><div className="bar">
       <button className="brand" onClick={() => navigate('Research')} aria-label="AIG home">
-        <img src="/aig.svg" width="36" alt=""/>AIG
+        <img src="/aig.svg?v=mono" width="36" alt=""/>AIG <small>AI THAT GROWS</small>
       </button>
       <nav aria-label="Workspace">
-        {Object.entries(pages).map(([label, Icon]) =>
+        {Object.keys(pages).map((label, i) =>
           <button key={label} onClick={() => navigate(label as Page)}
             aria-current={page === label ? 'page' : undefined}>
-            <Icon size={17}/>{label}
+            <small aria-hidden="true">0{i + 1}</small>{label}
           </button>)}
       </nav>
       <div className="tools">
@@ -118,14 +121,20 @@ function App() {
         <button className="underline ml-2" onClick={refresh}>Retry</button></p>}
       {page === 'Research' && <>
         <section className={'hero' + (events.length || busy ? ' compact' : '')}>
-          <Orb busy={busy} />
-          <h1>What should I <span>learn?</span></h1>
+          <h1 className="sr-only">Research</h1>
+          <div className="chamber">
+            <div className="gauge" aria-hidden="true"/><Orb busy={busy}/>
+            <div className="gauge right" aria-hidden="true"/>
+          </div>
+          <div className="state"><span className="wave" aria-hidden="true">
+            {[4,8,14,7,4,10,5].map((v,i) => <i key={i} style={{height:v,animationDelay:-i*.23+'s'}}/>)}
+          </span>{busy ? 'Researching' : result && question.trim() === submitted.current ? (result.entry ? 'Response ready' : 'Stopped') : question.trim() ? 'Ready' : 'Awaiting input'}</div>
           <form onSubmit={event => { event.preventDefault(); void submit(question) }}>
-            <Search className="search" size={23} />
-            <input ref={field} placeholder="Ask a question or explore a topic..." aria-label="Research question"
+            <Terminal className="search" size={19} />
+            <input ref={field} placeholder="What should I learn?" aria-label="Research question"
               value={question} onChange={e => setQuestion(e.target.value)} maxLength={400} disabled={busy} />
             <button className="primary" aria-label="Research question" disabled={busy || !question.trim()}>
-              <span>{busy ? 'Working' : 'Research'}</span>
+
               {busy ? <LoaderCircle size={19} className="animate-spin" /> : <ArrowRight size={19}/>}
             </button>
           </form>
@@ -147,13 +156,13 @@ function App() {
         }}>New question <ArrowRight size={16}/></button>}
       </>}
       {page === 'Knowledge' && <section className="secondary">
-        <h1>Knowledge base</h1>
+        <h1 className={saved ? undefined : "sr-only"}>Knowledge base</h1>
         {saved ? <>
           <button className="back" onClick={() => setSaved(undefined)}>← All entries</button>
           <Response entry={saved} busy={busy} onResearch={researchAgain}/>
         </> : <>
           <KnowledgeGraph count={library?.count ?? 0} open={read} busy={busy}/>
-          <h2 className="mt-7"><Database />Saved entries</h2>
+          <h2 className="mt-7 saved-title"><Database />Saved entries</h2>
           {library?.count === 0 && <p>Your first sourced answer will appear here.</p>}
           {loadError && <p role="alert" className="warning">Unable to load this entry. Please retry.</p>}
           {library?.entries.map(entry => <button className="panel row item" key={entry.id}
@@ -162,8 +171,11 @@ function App() {
           </button>)}
         </>}
       </section>}
-      {page === 'Sandbox' && <section className="secondary">
-        <h1>Sandbox</h1><p>Simulations are planned for a later phase. No environments are available yet.</p>
+      {page === 'Sandbox' && <section className="sandbox">
+        <div className="wire" aria-hidden="true">{Array.from({length:9},(_,i) =>
+          <Box key={i} strokeWidth={.45} style={{transform:'translateY('+i*6+'px)',opacity:1-i*.1}}/>)}</div>
+        <small>03 / Simulation environment</small>
+        <h1>Sandbox</h1><p>No environment loaded. Simulations are planned for a later phase.</p>
       </section>}
     </main>
     <dialog ref={settings} className="panel" aria-label="Provider settings">

@@ -1,10 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, BookOpen, Focus, LoaderCircle, Minus, Network, Plus, ScanLine } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { X, ArrowUpRight, BookOpen, Focus, LoaderCircle, Minus, Network, Plus, ScanLine } from 'lucide-react'
 import { get } from './api'
 import './graph.css'
 import { Branches, type Branch } from './Branches'
 
 import { layout, type GraphData, type Point } from './graphLayout'
+
+const Space = lazy(() => import('./Space').catch(() => ({default: FailedSpace})))
+function FailedSpace({ fallback }: {fallback: () => void}) {
+  useEffect(fallback, [fallback])
+  return <></>
+}
+let observed: Set<number> | undefined
+export async function rememberGraph() {
+  try {
+    const data = await get<GraphData>('graph')
+    observed ??= new Set(data.nodes.map(n => n.id))
+  } catch { /* The first successful graph read will set the baseline. */ }
+}
 
 type Neighborhood = {
   aliases: string[]
@@ -13,7 +26,7 @@ type Neighborhood = {
     title: string; url: string; excerpt: string }[]
 }
 const home = { x: 0, y: 0, scale: 1 }
-const palette = { entity: '#62daff', concept: '#af9aff', property: '#ffbe79', event: '#62e4b4' }
+const palette = { entity: '#ffffff', concept: '#b4b4b4', property: '#888888', event: '#dddddd' }
 type Selection = {
   data: GraphData; selected: number; focused?: number; select: (id: number, edge?: number) => void
 }
@@ -57,7 +70,7 @@ function NetworkMap({ data, selected, select, focused, diagram }: Selection & {
       ? { ...v, x: -p.x * v.scale, y: -p.y * v.scale } : v)
   }, [points, width, height, selected])
 
-  const colors = { active: '#6bd9f8', base: '#9fb7d1', conflict: '#ffa46e' }
+  const colors = { active: '#ffffff', base: '#aaa', conflict: '#edece8' }
   return <div className="network-map">
     <svg ref={svg} viewBox={[-width/2, -height/2, width, height].join(' ')}
       aria-label="Directed concept graph" role="group"
@@ -88,7 +101,7 @@ function NetworkMap({ data, selected, select, focused, diagram }: Selection & {
         {paths.map(({ edge, x, y, path }) => {
           const active = focused === edge.id || (!focused && (selected === edge.subject || selected === edge.object))
           const color = edge.conflicts.length ? 'conflict' : active ? 'active' : 'base'
-          const label = (edge.negated ? 'NOT ' : '') + edge.predicate
+          const label = (edge.conflicts.length ? '! ' : '') + (edge.negated ? 'NOT ' : '') + edge.predicate
           const description = names.get(edge.subject) + ' ' + label + ' → ' + names.get(edge.object)
           const size = Math.min(204, label.length * 7.2 + 24)
           return <g key={edge.id} role="button" tabIndex={0} aria-label={description}
@@ -115,9 +128,9 @@ function NetworkMap({ data, selected, select, focused, diagram }: Selection & {
             onClick={() => { if (!moved.current) select(n.id) }}
             onKeyDown={e => { if (['Enter', ' '].includes(e.key)) { e.preventDefault(); select(n.id) } }}>
             <title>{n.name} · {n.kind}</title>
-            {active && <rect x="-110" y="-32" width="220" height="64" rx="18" fill="#65def919"/>}
+            {active && <rect x="-110" y="-32" width="220" height="64" rx="18" fill="#ffffff19"/>}
             <rect x="-105" y="-27" width="210" height="54" rx="13"
-              fill={active ? '#102a3b' : '#101a2a'} stroke={active ? '#66defd' : 'currentColor'}
+              fill={active ? '#333335' : '#1c1c1f'} stroke={active ? '#e8e8e3' : 'currentColor'}
               strokeWidth={active ? 2 : 1.25} strokeOpacity={active || near ? 1 : .6}/>
             <circle cx="-86" r="5" fill="currentColor"/>
             {lines.map((line, i) => <text key={i} x="-71" y={5 + (i - (lines.length-1)/2)*18}
@@ -140,8 +153,8 @@ function NetworkMap({ data, selected, select, focused, diagram }: Selection & {
   </div>
 }
 
-function Inspector({ data, selected, select, focused, open }: Selection & {
-  open: (id: number) => void
+function Inspector({ data, selected, select, focused, open, close }: Selection & {
+  open: (id: number) => void; close?: () => void
 }) {
   const [matches, setMatches] = useState<{ id: number; name: string; score: number }[]>([])
   const [unavailable, setUnavailable] = useState(false)
@@ -163,6 +176,8 @@ function Inspector({ data, selected, select, focused, open }: Selection & {
   const aliases = info?.aliases.filter(a => a !== names.get(selected)) ?? []
   const indirect = info?.neighbors.filter(n => n.hops === 2) ?? []
   return <aside className="graph-detail" aria-label="Concept details">
+    <div className="row graph-overline"><span>{data.nodes.find(n=>n.id===selected)?.kind} / Evidence</span>
+      {close && <button onClick={close} aria-label="Close inspector"><X size={16}/></button>}</div>
     <select aria-label="Select concept" value={selected} onChange={e => select(Number(e.target.value))}>
       {[...data.nodes].sort((a,b) => a.name.localeCompare(b.name)).map(n =>
         <option key={n.id} value={n.id}>{n.name}</option>)}
@@ -209,11 +224,20 @@ export function KnowledgeGraph({ count, open, busy }: {
   count: number; open: (id: number) => void; busy: boolean
 }) {
   const [data, setData] = useState<GraphData>()
+  const [flat, setFlat] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [roots, setRoots] = useState<Branch[]>([])
+  const [inspecting, inspect] = useState(false)
+  const arrivals = useRef(new Set<number>())
+  function chooseBranch(folder?: Branch, id?: number) {
+    setBranch(folder); choose(id); focus(undefined); inspect(id !== undefined)
+  }
   const [branch, setBranch] = useState<Branch>()
   const [choice, choose] = useState<number>()
   const [focused, focus] = useState<number>()
   function select(id: number, edge?: number) {
     choose(id)
+    inspect(true)
     focus(edge)
   }
   const [loading, setLoading] = useState(false)
@@ -241,7 +265,19 @@ export function KnowledgeGraph({ count, open, busy }: {
       if (!live) return
       try {
         const graph = await get<GraphData>('graph')
-        if (live) { setData(graph); setBranch(undefined) }
+        const hierarchy = await get<{roots: Branch[]}>('graph/hierarchy').catch(() => null)
+        if (live) {
+          const ids = new Set(graph.nodes.map(n=>n.id))
+          arrivals.current = new Set([...ids].filter(id=>observed && !observed.has(id)))
+          observed = ids
+          const roots = hierarchy?.roots ?? []
+          const classified = new Set(roots.flatMap(root => root.concepts))
+          const complete = graph.nodes.every(n=>classified.has(n.id))
+          setRoots(complete ? roots : [])
+          setData(graph)
+          setBranch(undefined)
+          focus(undefined)
+        }
       } catch {
         if (live) setError('Could not load the graph.')
       } finally {
@@ -258,8 +294,9 @@ export function KnowledgeGraph({ count, open, busy }: {
     const context = new Set(edges.flatMap(e => [e.subject, e.object]))
     return { ...data, edges, nodes: data.nodes.filter(n => context.has(n.id)) }
   }, [data, branch])
-  const diagram = useMemo(() => visible && layout(visible), [visible])
-  const selected = choice ?? branch?.concepts[0] ?? diagram?.hub
+  const spatial = !flat && !failed && !!roots.length
+  const diagram = useMemo(() => !spatial && visible ? layout(visible) : undefined, [visible, spatial])
+  const selected = choice ?? (branch ? branch.concepts[0] : diagram?.hub ?? data?.nodes[0]?.id)
   async function backfill() {
     setLoading(true); setError(''); setMessage('')
     try {
@@ -276,19 +313,30 @@ export function KnowledgeGraph({ count, open, busy }: {
   }
   return <section className="panel knowledge-graph" aria-label="Knowledge graph">
     <div className="graph-header row">
-      <h2><Network/>Knowledge graph</h2>
+      <h2><Network/>Memory network</h2>
       {data && <div className="graph-counts"><span><b>{data.nodes.length}</b> concepts</span>
         <span><b>{data.edges.length}</b> relationships</span></div>}
+      <div className="view-toggle" role="group" aria-label="Network view">
+        <button aria-pressed={spatial} disabled={!roots.length || failed} onClick={()=>setFlat(false)}>3D</button>
+        <button aria-pressed={!spatial} onClick={()=>{setFlat(true); if (!branch?.concepts.length) chooseBranch()}}>2D</button>
+      </div>
     </div>
-    {data && <Branches data={data} current={branch} choose={(folder, id) => {
-      setBranch(folder); choose(id); focus(undefined)
-    }}/>}
-    {data && visible && diagram && selected !== undefined ? <div className="graph-body">
-      <NetworkMap key={branch?.id} diagram={diagram} focused={focused} data={visible} selected={selected} select={select}/>
-      <Inspector key={selected + '-' + focused} focused={focused} data={data} selected={selected} select={id => {
-        if (!visible.nodes.some(n => n.id === id)) setBranch(undefined)
-        select(id)
-      }} open={open}/>
+    {failed && <div role="status" className="graph-note">3D unavailable · Using the accessible 2D map.</div>}
+    {data && <Branches data={data} roots={roots} failed={!roots.length} current={branch} choose={chooseBranch}/>}
+    {data && visible && (spatial || (diagram && selected !== undefined)) ?
+      <div className={'graph-body' + (spatial ? ' spatial' : '')}>
+        {spatial ? <Suspense fallback={<div className="graph-empty">Loading 3D view…</div>}>
+          <Space data={data} roots={roots} arrivals={arrivals.current} branch={branch}
+            selected={inspecting ? selected : undefined} select={select} choose={chooseBranch} fallback={()=>setFailed(true)}/>
+        </Suspense> : <NetworkMap key={branch?.id} diagram={diagram!} focused={focused} data={visible} selected={selected!} select={select}/>}
+        {selected !== undefined && (!spatial || inspecting) && <Inspector key={selected + '-' + focused}
+          close={spatial ? ()=>inspect(false) : undefined} focused={focused} data={data} selected={selected} select={id => {
+            if (!visible.nodes.some(n => n.id === id)) setBranch(undefined)
+            select(id)
+          }} open={open}/>}
+        {spatial && !inspecting && selected !== undefined &&
+          <button className="inspect-open" onClick={()=>inspect(true)}>Inspect concept ↗</button>}
+        {spatial && !data.nodes.length && <p className="zero">No learned concepts yet · Empty domains</p>}
     </div> : <div className="graph-empty">
       {scanning ? 'Checking saved evidence locally…' : !data ? (error ? 'Graph unavailable' : 'Loading graph…')
         : !count ? 'Research a question to start building your graph.'

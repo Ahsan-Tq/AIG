@@ -20,7 +20,7 @@ export function Response({ entry, origin, busy, onResearch }: ResponseProps) {
   return <article className="panel answer">
     <div className="row mb-4 flex-wrap gap-3">
       <span className="badge">{label} · {entry.created_at.slice(0, 10)}</span>
-      <button className="inline-flex items-center gap-2 text-sm text-cyan-200 disabled:opacity-50"
+      <button className="inline-flex items-center gap-2 text-sm underline disabled:opacity-50"
         disabled={busy} onClick={() => onResearch(entry.question)}
         title="Search the web and save a new version">
         <RefreshCw size={15}/> Research again
@@ -64,8 +64,8 @@ export function Feed({ events, busy }: { events: Progress[]; busy: boolean }) {
 
 export function Counter({ library, open }: { library: Library | null; open: () => void }) {
   return <button className="panel counter" onClick={open}>
-    <span className="row"><span className="card-title"><Database />Knowledge base</span>
-      <ArrowUpRight size={18} color="#8a9bb1" />
+    <span className="row"><span className="card-title"><Database />Memory</span>
+      <ArrowUpRight size={18}  />
     </span>
     <span className="metrics">
       <span><strong>{library?.count ?? '–'}</strong>{library?.count === 1 ? 'Entry' : 'Entries'}</span>

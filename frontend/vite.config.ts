@@ -4,5 +4,12 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: { output: {
+      manualChunks(id) {
+        if (id.includes('/three/build/')) return 'three'
+      },
+    } },
+  },
   server: { proxy: { '/api': 'http://127.0.0.1:8000' } },
 })

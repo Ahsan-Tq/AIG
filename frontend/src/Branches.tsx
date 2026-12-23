@@ -1,24 +1,13 @@
-import { useEffect, useState } from 'react'
 import { FolderTree } from 'lucide-react'
-import { get } from './api'
 import type { GraphData } from './graphLayout'
 
 export type Branch = {
   id: number; name: string; direct: number[]; concepts: number[]; children: Branch[]
 }
 
-export function Branches({ data, current, choose }: {
-  data: GraphData; current?: Branch; choose: (branch?: Branch, concept?: number) => void
+export function Branches({ data, current, choose, roots, failed }: {
+  roots: Branch[]; failed: boolean; data: GraphData; current?: Branch; choose: (branch?: Branch, concept?: number) => void
 }) {
-  const [roots, setRoots] = useState<Branch[]>([])
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let live = true
-    get<{ roots: Branch[] }>('graph/hierarchy').then(result => {
-      if (live) { setRoots(result.roots); setFailed(false) }
-    }).catch(() => { if (live) setFailed(true) })
-    return () => { live = false }
-  }, [data])
   const names = new Map(data.nodes.map(n => [n.id, n.name]))
   function folder(branch: Branch) {
     return <li key={branch.id}>
@@ -41,7 +30,7 @@ export function Branches({ data, current, choose }: {
   return <div className="branches">
     <details>
       <summary><FolderTree size={16}/> Browse domains · {roots.length}</summary>
-      <p>Expand a folder to see its members. Focus shows their factual links, including connections outside the branch.</p>
+      <p>Expand a folder to see its members. Focus brings a branch into view. Arrows in 2D show factual links.</p>
       <ul>{roots.map(folder)}</ul>
     </details>
     {failed && <span>Domain list unavailable</span>}
