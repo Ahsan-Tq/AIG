@@ -7,6 +7,7 @@ from pathlib import Path
 
 import networkx as nx
 
+from .taxonomy import DOMAINS, classify, tree
 from .entities import predicate_label, resolve, valid_endpoints
 
 
@@ -33,8 +34,10 @@ class Store:
             db.execute("BEGIN IMMEDIATE")
             tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             legacy = "concepts" in tables and "concept_aliases" not in tables
-            if legacy:
+            upgrade = "concepts" in tables and "categories" not in tables
+            if legacy or upgrade:
                 self._backup()
+            if legacy:
                 for table in ("concepts", "relationships", "relationship_evidence"):
                     db.execute(f"ALTER TABLE {table} RENAME TO legacy_{table}")
             # executescript implicitly commits an open transaction. Keep schema and
@@ -98,6 +101,18 @@ class Store:
                     PRIMARY KEY (relationship_id, entry_id, number, quote),
                     FOREIGN KEY (entry_id, number) REFERENCES sources(entry_id, number)
                 );
+                CREATE TABLE IF NOT EXISTS categories (
+                    id INTEGER PRIMARY KEY,
+                    parent INTEGER REFERENCES categories(id),
+                    name TEXT NOT NULL,
+                    UNIQUE(parent, name COLLATE NOCASE)
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS domain_name ON categories(name) WHERE parent IS NULL;
+                CREATE TABLE IF NOT EXISTS belongs_to (
+                    concept INTEGER NOT NULL REFERENCES concepts(id),
+                    category INTEGER NOT NULL REFERENCES categories(id),
+                    PRIMARY KEY(concept, category)
+                );
                 CREATE TABLE IF NOT EXISTS local_graph_reviews (
                     entry_id INTEGER PRIMARY KEY REFERENCES entries(id)
                 );
@@ -110,13 +125,57 @@ class Store:
                     db.execute(statement)
             if legacy:
                 self._consolidate(db)
+            if "categories" not in tables:
+                db.executemany("INSERT INTO categories(name) VALUES (?)", [(d,) for d in DOMAINS])
+                for row in db.execute("SELECT id FROM relationships ORDER BY id"):
+                    self._organize(db, row[0])
             db.commit()
+
+    @staticmethod
+    def _organize(db, edge):
+        row = db.execute("""
+            SELECT s.id, o.id, s.name, r.predicate, o.name, r.negated
+            FROM relationships r JOIN concepts s ON s.id=r.subject
+            JOIN concepts o ON o.id=r.object WHERE r.id=?
+        """, (edge,)).fetchone()
+        for concept, paths in zip(tuple(row)[:2], classify(*tuple(row)[2:])):
+            for path in sorted(paths):
+                parent = None
+                for name in path:
+                    match = db.execute("SELECT id FROM categories WHERE parent IS ? AND name=? COLLATE NOCASE",
+                                       (parent, name)).fetchone()
+                    parent = match[0] if match else db.execute(
+                        "INSERT INTO categories(parent,name) VALUES (?,?)", (parent, name)).lastrowid
+                db.execute("INSERT OR IGNORE INTO belongs_to VALUES (?,?)", (concept, parent))
+
+    def hierarchy(self):
+        with closing(self.connect()) as db:
+            db.execute("BEGIN")
+            return tree(db.execute("SELECT id,parent,name FROM categories ORDER BY id"),
+                        db.execute("SELECT category,concept FROM belongs_to"))
+
+    def entry_topics(self):
+        with closing(self.connect()) as db:
+            return db.execute("""
+                WITH RECURSIVE ancestors(concept,category) AS (
+                    SELECT concept,category FROM belongs_to
+                    UNION
+                    SELECT a.concept,c.parent FROM ancestors a JOIN categories c ON c.id=a.category
+                    WHERE c.parent IS NOT NULL
+                )
+                SELECT DISTINCT e.entry_id, c.name, n.name
+                FROM ancestors a JOIN categories c ON c.id=a.category
+                JOIN concepts n ON n.id=a.concept
+                JOIN relationships r ON a.concept IN (r.subject,r.object)
+                JOIN relationship_evidence e ON e.relationship_id=r.id
+                WHERE c.parent IS NOT NULL
+            """).fetchall()
 
     def _backup(self):
         folder = self.path.parent / "backups"
         folder.mkdir(exist_ok=True)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-        target = folder / f"{self.path.stem}-before-entity-resolution-{stamp}.sqlite3"
+        target = folder / f"{self.path.stem}-before-graph-upgrade-{stamp}.sqlite3"
         target.touch(exist_ok=False)
         # The caller holds a reserved writer lock. Read the pre-migration snapshot
         # through a separate connection before any schema changes.
@@ -284,6 +343,7 @@ class Store:
                 if subject == obj:
                     raise ValueError("A relationship must have distinct endpoints")
                 edge = self._edge(db, subject, claim.predicate, obj, claim.negated)
+                self._organize(db, edge)
                 db.execute("""
                     INSERT INTO relationship_evidence VALUES (?,?,?,?) ON CONFLICT DO NOTHING
                 """, (edge, *claim.reference, claim.quote))

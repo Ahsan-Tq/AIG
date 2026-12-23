@@ -7,6 +7,7 @@ from threading import Lock
 
 import numpy as np
 
+from .taxonomy import topics
 from .store import Store, question_key
 
 MODEL = "sentence-transformers/all-MiniLM-L6-v2"
@@ -108,4 +109,22 @@ class Memory:
             if score >= self.threshold:
                 equivalent = q >= max(self.threshold, 0.75) and intent(question) == intent(key)
                 matches.append(Match(row["id"], row["question"], score, equivalent))
-        return sorted(matches, key=lambda m: (m.score, m.entry_id), reverse=True)[:3]
+        if len(matches) < 2:
+            return matches
+        # Never change cosine scores, threshold admission or the best global candidate.
+        labels = {name for path in topics(question) for name in path[1:]}
+        rows = self.store.entry_topics()
+        query_text = question.casefold()
+        for _, category, name in rows:
+            if category != "General Topics" and any(
+                    re.search(r"(?<!\w)" + re.escape(term.casefold()) + r"(?!\w)", query_text)
+                    for term in (category, name)):
+                labels.add(category)
+        preferred = {entry for entry, category, _ in rows if category in labels}
+        best = max(matches, key=lambda m: (m.score, m.entry_id))
+        ranked = sorted(matches, key=lambda m: (
+            m.equivalent, m.score + .035 * (m.entry_id in preferred), m.entry_id
+        ), reverse=True)[:3]
+        if best not in ranked:
+            ranked[-1] = best
+        return ranked

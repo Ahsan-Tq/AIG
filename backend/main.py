@@ -90,6 +90,10 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
             raise HTTPException(404, "Entry not found.")
         return result
 
+    @app.get("/api/graph/hierarchy")
+    def hierarchy():
+        return {"relation": "belongs_to", "roots": store.hierarchy()}
+
     @app.get("/api/graph")
     def overview():
         return graph.overview()
