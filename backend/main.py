@@ -116,16 +116,29 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
             raise HTTPException(404, "Concept not found.")
         return candidates
 
+    @app.get("/api/graph/status")
+    def graph_status():
+        return store.sync_status()
+
     @app.post("/api/graph/local")
-    def local_graph():
-        return index_local(store)
+    def local_graph(entry_id: int | None = Query(None, ge=1)):
+        entry = store.get(entry_id) if entry_id is not None else None
+        if entry_id is not None and entry is None:
+            raise HTTPException(404, "Entry not found.")
+        return index_local(store, entry)
 
     @app.post("/api/graph/backfill")
-    async def backfill(limit: int = Query(3, ge=1, le=3)):
+    async def backfill(limit: int = Query(3, ge=1, le=3), entry_id: int | None = Query(None, ge=1)):
         if backfill_lock.locked():
             raise HTTPException(409, "Graph indexing is already running.")
         async with backfill_lock:
-            entries = await run_in_threadpool(store.pending_graph, limit)
+            if entry_id is None:
+                entries = await run_in_threadpool(store.pending_graph, limit)
+            else:
+                saved = await run_in_threadpool(store.get, entry_id)
+                if saved is None:
+                    raise HTTPException(404, "Entry not found.")
+                entries = [saved]
             if not entries:
                 return {"reviewed": 0, "claims": 0}
             if "LLM_API_KEY" in missing:

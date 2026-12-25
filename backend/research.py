@@ -5,7 +5,7 @@ from itertools import zip_longest
 
 from fastapi.concurrency import run_in_threadpool
 
-from .graph import evidence_for, index_claims
+from .graph import evidence_for, index_claims, index_local
 from .providers import Explanation, LanguageModel, ResearchError, SearchProvider
 from .semantic import EmbeddingUnavailable, Match, Memory
 from .store import Source, Store
@@ -170,11 +170,15 @@ async def research(question, store, search, model, memory, sources):
     entry = await run_in_threadpool(store.save, question, answer, cited, vectors)
     # The answer is durable before graph work. Never discard it or retry the LLM
     # when a metadata section is absent, malformed or unsupported.
+    try:
+        await run_in_threadpool(index_local, store, entry)
+    except (ValueError, sqlite3.Error):
+        yield event("deferred", "Answer saved. Local graph indexing pending in Knowledge.")
     if isinstance(response, Explanation):
         evidence = {s["number"]: evidence_for(entry, s) for s in entry["sources"]}
         try:
             count = await run_in_threadpool(index_claims, store, [entry], evidence, response.claims)
-            yield event("graph", f"Matched {count} graph claim(s) to cited excerpts")
+            yield event("graph", f"Matched {count} model-proposed graph claim(s) to cited excerpts")
         except (ValueError, sqlite3.Error):
-            yield event("deferred", "Answer saved. Graph extraction deferred to Knowledge.")
+            yield event("deferred", "Answer saved. Optional model review deferred to Knowledge.")
     yield event("complete", "Saved to knowledge", origin=origin, entry=entry)

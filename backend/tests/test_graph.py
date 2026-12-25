@@ -166,7 +166,7 @@ def test_groq_batch_in_answer_no_extra_requests_or_uncited_evidence(store, monke
     assert len(calls) == 2
 
 
-def test_malformed_metadata_keeps_answer_pending_and_invalid_answer_adds_nothing(store):
+def test_malformed_metadata_keeps_model_review_pending_but_local_claims_visible(store):
     search = AsyncMock()
     search.search.return_value = [source("Earth orbits the Sun.")]
     model = AsyncMock()
@@ -176,7 +176,10 @@ def test_malformed_metadata_keeps_answer_pending_and_invalid_answer_adds_nothing
     assert api.get("/api/graph").json()["pending"] == 0
     model.explain.return_value = Explanation("Earth orbits the Sun [1].", None)
     assert ask(api)[-1]["stage"] == "complete"
-    assert api.get("/api/graph").json() == {"nodes": [], "edges": [], "pending": 1}
+    graph = api.get("/api/graph").json()
+    assert graph["pending"] == 1
+    assert {n["name"] for n in graph["nodes"]} == {"Earth", "Sun"}
+    assert [e["predicate"] for e in graph["edges"]] == ["orbits"]
 
 
 def test_bounded_backfill_and_lineage(store):

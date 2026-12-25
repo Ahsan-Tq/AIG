@@ -35,7 +35,7 @@ class Store:
             tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             legacy = "concepts" in tables and "concept_aliases" not in tables
             upgrade = "concepts" in tables and "categories" not in tables
-            if legacy or upgrade:
+            if legacy or upgrade or ("entries" in tables and "topic_scans" not in tables):
                 self._backup()
             if legacy:
                 for table in ("concepts", "relationships", "relationship_evidence"):
@@ -113,6 +113,18 @@ class Store:
                     category INTEGER NOT NULL REFERENCES categories(id),
                     PRIMARY KEY(concept, category)
                 );
+                CREATE TABLE IF NOT EXISTS topic_scans (
+                    entry_id INTEGER PRIMARY KEY REFERENCES entries(id)
+                );
+                CREATE TABLE IF NOT EXISTS topic_evidence (
+                    owner INTEGER NOT NULL REFERENCES entries(id),
+                    concept INTEGER NOT NULL REFERENCES concepts(id),
+                    entry_id INTEGER NOT NULL,
+                    number INTEGER NOT NULL,
+                    quote TEXT NOT NULL,
+                    PRIMARY KEY(owner, concept, entry_id, number),
+                    FOREIGN KEY(entry_id, number) REFERENCES sources(entry_id, number)
+                );
                 CREATE TABLE IF NOT EXISTS local_graph_reviews (
                     entry_id INTEGER PRIMARY KEY REFERENCES entries(id)
                 );
@@ -139,14 +151,18 @@ class Store:
             JOIN concepts o ON o.id=r.object WHERE r.id=?
         """, (edge,)).fetchone()
         for concept, paths in zip(tuple(row)[:2], classify(*tuple(row)[2:])):
-            for path in sorted(paths):
-                parent = None
-                for name in path:
-                    match = db.execute("SELECT id FROM categories WHERE parent IS ? AND name=? COLLATE NOCASE",
-                                       (parent, name)).fetchone()
-                    parent = match[0] if match else db.execute(
-                        "INSERT INTO categories(parent,name) VALUES (?,?)", (parent, name)).lastrowid
-                db.execute("INSERT OR IGNORE INTO belongs_to VALUES (?,?)", (concept, parent))
+            Store._categorize(db, concept, paths)
+
+    @staticmethod
+    def _categorize(db, concept, paths):
+        for path in sorted(paths):
+            parent = None
+            for name in path:
+                match = db.execute("SELECT id FROM categories WHERE parent IS ? AND name=? COLLATE NOCASE",
+                                   (parent, name)).fetchone()
+                parent = match[0] if match else db.execute(
+                    "INSERT INTO categories(parent,name) VALUES (?,?)", (parent, name)).lastrowid
+            db.execute("INSERT OR IGNORE INTO belongs_to VALUES (?,?)", (concept, parent))
 
     def hierarchy(self):
         with closing(self.connect()) as db:
@@ -321,7 +337,7 @@ class Store:
             }
 
     def pending_graph(self, limit, *, local=False):
-        table = "local_graph_reviews" if local else "graph_reviews"
+        table = "topic_scans" if local else "graph_reviews"
         with closing(self.connect()) as db:
             rows = db.execute(f"""
                 SELECT id FROM entries LEFT JOIN {table} ON entry_id=id
@@ -329,7 +345,29 @@ class Store:
             """, (limit,)).fetchall()
             return [self._entry(db, row["id"]) for row in rows]
 
-    def save_relationships(self, reviewed, claims, *, local=False):
+    def sync_status(self):
+        with closing(self.connect()) as db:
+            return [dict(r) for r in db.execute("""
+                SELECT e.id, e.question,
+                    (SELECT min(t.concept) FROM topic_evidence t WHERE t.owner=e.id) AS concept,
+                    EXISTS(SELECT 1 FROM graph_reviews g WHERE g.entry_id=e.id) AS reviewed,
+                    CASE
+                    WHEN s.entry_id IS NULL THEN 'pending'
+                    WHEN EXISTS(SELECT 1 FROM topic_evidence t WHERE t.owner=e.id) THEN 'indexed'
+                    WHEN EXISTS(SELECT 1 FROM relationship_evidence v WHERE v.entry_id=e.id) THEN 'claims'
+                    ELSE 'unresolved' END AS status
+                FROM entries e LEFT JOIN topic_scans s ON s.entry_id=e.id ORDER BY e.id DESC
+            """)]
+
+    def topic_sources(self, node):
+        with closing(self.connect()) as db:
+            return [dict(r) for r in db.execute("""
+                SELECT DISTINCT entry_id, number, quote, title, url, excerpt
+                FROM topic_evidence JOIN sources USING(entry_id, number)
+                WHERE concept=? ORDER BY entry_id,number
+            """, (node,))]
+
+    def save_relationships(self, reviewed, claims, *, local=False, mentions=()):
         """Append verified claims, original evidence and review markers atomically."""
         with closing(self.connect()) as db, db:
             for claim in claims:
@@ -347,6 +385,18 @@ class Store:
                 db.execute("""
                     INSERT INTO relationship_evidence VALUES (?,?,?,?) ON CONFLICT DO NOTHING
                 """, (edge, *claim.reference, claim.quote))
+            for owner, alias, reference, quote, paths in mentions:
+                source = db.execute("SELECT excerpt FROM sources WHERE entry_id=? AND number=?", reference).fetchone()
+                if not source or quote not in source[0] or resolve(quote)[0] != resolve(alias)[0]:
+                    raise sqlite3.IntegrityError("Topic absent from original source")
+                concept = self._node(db, quote)
+                self._node(db, alias)
+                db.execute("INSERT OR IGNORE INTO topic_evidence VALUES (?,?,?,?,?)",
+                           (owner, concept, *reference, quote))
+                if paths or not db.execute("SELECT 1 FROM belongs_to WHERE concept=?", (concept,)).fetchone():
+                    self._categorize(db, concept, paths or {(DOMAINS[7], "General Topics")})
+            if local:
+                db.executemany("INSERT OR IGNORE INTO topic_scans VALUES (?)", [(i,) for i in reviewed])
             table = "local_graph_reviews" if local else "graph_reviews"
             db.executemany(f"INSERT OR IGNORE INTO {table} VALUES (?)", [(i,) for i in reviewed])
 
@@ -360,7 +410,11 @@ class Store:
                 WHERE r.id>? ORDER BY r.id
             """, (after,)).fetchall()
             pending = db.execute("SELECT (SELECT count(*) FROM entries) - (SELECT count(*) FROM graph_reviews)")
-            return rows, pending.fetchone()[0]
+            topics = db.execute("""
+                SELECT id, name, kind FROM concepts c
+                WHERE EXISTS (SELECT 1 FROM topic_evidence t WHERE t.concept=c.id)
+            """).fetchall()
+            return rows, pending.fetchone()[0], topics
 
     def aliases(self, node):
         with closing(self.connect()) as db:

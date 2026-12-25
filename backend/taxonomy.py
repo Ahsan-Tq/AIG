@@ -29,7 +29,7 @@ RULES = [
     (4, "Fashion", "fashion|clothing|shirt|shoe|garment"),
     (4, "Storytelling/Characters", "superhero|fictional character|comic book"),
     (4, "Arts", "art|painting|music|song|movie|film|novel|poem|literature"),
-    (5, "Business", "brand|company|corporation|business|market|bank|finance|economy"),
+    (5, "Business", "brand|company|corporation|business|market|bank|finance|economy|project manager"),
     (5, "Society", "society|government|law|education|school|politics"),
     (6, "Human Body/Anatomy", "heart|lung|liver|brain|blood|bone|muscle|human body"),
     (6, "Medicine", "health|medical|medicine|disease|drug|vaccine|hospital|treatment"),
