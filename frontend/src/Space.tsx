@@ -5,12 +5,13 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { Focus, Minus, Plus } from 'lucide-react'
+import { CameraTrail, poseAt, phase, type Pose, type Visit } from './navigation'
 import { constellation } from './constellation'
 import type { Branch } from './Branches'
 import type { GraphData } from './graphLayout'
 
 type Props = {
-  data: GraphData; roots: Branch[]; branch?: Branch; selected?: number; arrivals: Set<number>
+  data: GraphData; roots: Branch[]; visit: Visit; selected?: number; arrivals: Set<number>
   choose: (branch?: Branch) => void; select: (id: number) => void; fallback: () => void
 }
 type Hit = { x: number; y: number; w: number; h: number; branch?: Branch; id?: number; radius?: number }
@@ -73,13 +74,18 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
   lines.renderOrder = -1
   scene.add(lines)
   let shells = new BufferGeometry()
-  const shellMaterial = new LineBasicMaterial({color:0xe8e8e3,transparent:true,opacity:.103,depthWrite:false})
+  const shellMaterial = new LineBasicMaterial({color:0xe8e8e3,transparent:true,vertexColors:true,opacity:.103,depthWrite:false})
   const outlines = new LineSegments(shells,shellMaterial)
   outlines.renderOrder = -2
   scene.add(outlines)
+  const ranges: {branch:Branch;start:number;end:number}[] = []
+  let lit:Branch|undefined
   function buildOutlines() {
+    ranges.length=0
+    lit=undefined
     const path:number[] = []
     for (const {branch,center,radius,depth} of map.zones) {
+      const start=path.length
       const full = !!branch.concepts.length
       const layers = depth ? 1 : full ? 22 : 3
       for (let k=0;k<layers;k++) {
@@ -94,21 +100,26 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
         }
         for (let i=0;i<96;i+=full && !depth ? 1 : 2) { trace(i);trace(i+1) }
       }
+      ranges.push({branch,start,end:path.length})
     }
     shells.dispose()
     shells = new BufferGeometry()
     shells.setAttribute('position',new BufferAttribute(new Float32Array(path),3))
+    shells.setAttribute('color',new BufferAttribute(new Float32Array(path.length).fill(1),3))
     outlines.geometry = shells
   }
 
   let frame = 0, start = performance.now()
-  let flight: {from:Vector3; at:Vector3; to:Vector3; look:Vector3; time:number} | undefined
+  const trail = new CameraTrail()
+  let flight: {from:Pose; to:Pose; time:number} | undefined
   let hover:Hit|undefined, hits:Hit[] = []
   let active:Branch|undefined
   let targets:Vector3[] = [], origins:Vector3[] = []
   let motion = 0
   const schedule = () => { if (!frame) frame=requestAnimationFrame(render) }
-  function focus(branch?:Branch, instant=false) {
+  function focus(visit:Visit, instant=false) {
+    const {branch}=visit
+    const previous=active
     active = branch
     const zone = map.zones.find(z => z.branch === branch)
     const aim = zone?.center.clone() ?? new Vector3()
@@ -117,18 +128,22 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
     const locations = new Set<number>()
     function collect(b:Branch) { locations.add(b.id); b.children.forEach(collect) }
     if (branch) collect(branch)
-    origins = targets
+    const from = {position:camera.position.clone(),target:controls.target.clone()}
+    const goal = {position:to,target:aim}
+    const dest = instant ? goal : trail.visit(previous,visit,from,goal)
+    const t=phase(performance.now()-motion,reduced.matches)
+    origins = targets.map((v,i)=>origins[i] ? origins[i].clone().lerp(v,t) : v)
     targets = map.nodes.map(n =>
       (n.sites.find(s => locations.has(s.zone.branch.id)) ?? n.sites[0]).center)
     motion = instant ? -Infinity : performance.now()
     hover = undefined
     if (instant || reduced.matches) {
       flight=undefined
-      camera.position.copy(to)
-      controls.target.copy(aim)
+      camera.position.copy(dest.position)
+      controls.target.copy(dest.target)
       controls.update()
     } else {
-      flight={ from:camera.position.clone(), at:controls.target.clone(), to, look:aim, time:motion }
+      flight={from,to:dest,time:motion}
     }
     schedule()
   }
@@ -146,7 +161,7 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
     map=constellation(roots,data,camera.aspect)
     distance=(portrait ? Math.max(15,9/camera.aspect) : Math.max(10,15/camera.aspect))
     buildOutlines()
-    focus(props.current.branch,true)
+    focus(props.current.visit,true)
   }
   const cursor = new Vector3()
   function project(v:Vector3) {
@@ -161,22 +176,35 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
     frame=0
     if (!width || !height) return
     if (flight) {
-      const t=smooth((now-flight.time)/790)
-      camera.position.lerpVectors(flight.from, flight.to,t)
-      controls.target.lerpVectors(flight.at,flight.look,t)
+      const t=phase(now-flight.time,reduced.matches)
+      const pose=poseAt(flight.from,flight.to,t)
+      camera.position.copy(pose.position)
+      controls.target.copy(pose.target)
       controls.update()
       if (t===1) flight=undefined
       else schedule()
     }
     camera.updateMatrixWorld()
     const zoom=distance/controls.getDistance()
-    const moving=smooth((now-motion)/760)
+    const moving=phase(now-motion,reduced.matches)
     const arriving=smooth((now-start)/1350)
     if (moving<1 || (arrivals.size && arriving<1)) schedule()
     const selected=props.current.selected
     const hot=hover?.id ?? selected
     const branch=hover?.branch ?? active
     const ids=new Set(branch?.concepts)
+    if (lit!==branch) {
+      lit=branch
+      const family = new Set<number>()
+      function include(b:Branch) { family.add(b.id); b.children.forEach(include) }
+      if (branch) include(branch)
+      const colors=shells.getAttribute('color')
+      for (const range of ranges) {
+        colors.array.fill(!branch || family.has(range.branch.id) ? 1 : .045,range.start,range.end)
+      }
+      colors.needsUpdate=true
+    }
+    const members=new Set(active?.concepts)
     const neighbors=new Set<number>()
     if (hover?.id) for (const edge of data.edges) {
       if (edge.subject===hot) neighbors.add(edge.object)
@@ -218,6 +246,7 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
         p.z+=1-arriving
       }
       p.toArray(coordinates, i*3)
+      if (active && !members.has(node.id)) { brightness[i]=.035; return }
       const highlight=node.id===hot
       const dim=hover?.id ? !neighbors.has(node.id) : branch && !ids.has(node.id)
       brightness[i]=highlight && !hover?.branch ? 1.6 : dim ? .15 : 1
@@ -225,26 +254,26 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
       if (!front || x<0 || x>width || y<0 || y>height) return
       hits.push({x,y,w:10,h:10,id:node.id})
       occupied.push({x,y,w:6,h:4})
-      if ((highlight || zoom>1.55) && (!dim || highlight)) {
+      if ((highlight || active?.direct.includes(node.id) || (!active && zoom>2.5)) && (!dim || highlight)) {
         captions.push({text:node.name,hit:{x,y:y-17,w:0,h:0,id:node.id},alpha:highlight?1:.86,priority:highlight?4:2})
       }
     })
     for (const zone of map.zones) {
       const {center,depth,branch:b}=zone
-      if (depth && zoom < 1.1+depth*.49 && b!==active) continue
+      if (active ? !active.children.includes(b) : depth>0) continue
       const {x,y,front}=project(center)
       if (!front || x<0 || x>width || y<0 || y>height) continue
       const r=zone.radius*height/(.77*camera.position.distanceTo(center))
       if (r < height*.43) areas.push({x,y,w:r,h:r,radius:r*.9,branch:b})
       const chosen=b===branch
-      const alpha=chosen ? 1 : branch && !b.concepts.some(id=>ids.has(id)) ? .35 : b.concepts.length ? .95 : .6
+      const alpha=chosen ? 1 : hover?.branch ? .26 : b.concepts.length ? .95 : .6
       if (chosen) {
         ctx.strokeStyle='#ffffff55'
         ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.stroke()
       }
       const offset=Math.min(r+14, height*.38)
       const top=y-offset<14 ? y+offset : y-offset
-      captions.push({text:b.name,hit:{x,y:top,w:0,h:0,branch:b},alpha,priority:chosen?5:depth?1:3})
+      captions.push({text:b.name,hit:{x,y:top,w:0,h:0,branch:b},alpha,priority:chosen?5:3})
     }
     // Limit text measurement in dense views. All concepts remain available in the inspector.
     captions.sort((a,b)=>b.priority-a.priority).slice(0,100)
@@ -273,11 +302,8 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
   function click(e:MouseEvent) {
     if (!down || Math.hypot(e.clientX-down.x,e.clientY-down.y)>5) return
     const hit=pick(e)
-    if (hit?.branch) {
-      props.current.choose(hit.branch)
-      if (hit.branch===active) focus(active)
-    }
     if (hit?.id) props.current.select(hit.id)
+    else props.current.choose(hit?.branch)
   }
   function zoom(scale:number) {
     flight=undefined
@@ -305,7 +331,7 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
         delta.applyAxisAngle(new Vector3(1,0,0).applyQuaternion(camera.quaternion),e.key==='ArrowUp'?-step:step); break
       case '+': case '=': zoom(.8); e.preventDefault(); return
       case '-': zoom(1.25); e.preventDefault(); return
-      case 'Home': props.current.choose(); focus(); e.preventDefault(); return
+      case 'Home': props.current.choose(); e.preventDefault(); return
       default: return
     }
     e.preventDefault()
@@ -358,17 +384,17 @@ export default function Space(props: Props) {
     }
     return ()=>{ scene.current?.destroy(); scene.current=null }
   },[props.data, props.roots])
-  useEffect(()=>{ scene.current?.focus(props.branch) },[props.branch])
+  useEffect(()=>{ scene.current?.focus(props.visit) },[props.visit])
   useEffect(()=>{ scene.current?.schedule() },[props.selected])
   return <div className="space">
-    <canvas ref={canvas} tabIndex={0} aria-label="3D memory network. Arrow keys rotate, Shift plus arrows pan, plus and minus zoom, Home resets. Browse domains or switch to 2D to navigate by keyboard."/>
+    <canvas ref={canvas} tabIndex={0} aria-label="3D memory network. Arrow keys rotate, Shift plus arrows pan, plus and minus zoom, Escape goes back, Home resets. Browse domains or switch to 2D to navigate by keyboard."/>
     <canvas ref={labels} aria-hidden="true"/>
     <div className="space-tools">
       <span>Drag to orbit · Right-drag to pan · Scroll to zoom</span>
       <div className="map-tools">
         <button aria-label="Zoom in" onClick={()=>scene.current?.zoom(.8)}><Plus/></button>
         <button aria-label="Zoom out" onClick={()=>scene.current?.zoom(1.25)}><Minus/></button>
-        <button aria-label="Fit graph" onClick={()=>{props.choose();scene.current?.focus()}}><Focus/></button>
+        <button aria-label="Fit graph" onClick={()=>props.choose()}><Focus/></button>
       </div>
     </div>
   </div>

@@ -127,3 +127,17 @@ main .secondary:has(.knowledge-graph) { padding-top: 12px; }
   .spatial .graph-detail { position:relative; width:100%; right:auto; top:auto; max-height:365px; }
   .graph-actions { padding:12px 0; }
 }
+.graph-body { position:relative; }
+.trail { position:absolute; z-index:2; top:10px; left:8px; display:flex; align-items:center; flex-wrap:wrap; max-width:calc(100% - 360px); color:#aaa; font-size:12px; background:#141416db; border:1px solid var(--line); border-radius:4px; }
+.trail button { padding:6px 9px; }
+.trail button[aria-current], .trail button:hover, .topic-link { color:var(--paper); }
+.trail button:first-child[aria-label="Back one level"] { font-size:16px; border-right:1px solid var(--line); }
+.sync-list { color:#bbb; font-size:12px; padding:12px 0; }
+.sync-row { display:flex; flex-wrap:wrap; align-items:center; gap:12px; border-top:1px solid var(--line); margin-top:10px; padding:10px 0; }
+.sync-row button:first-child { flex:1; text-align:left; min-width:150px; overflow-wrap:anywhere; }
+.sync-row button:not(:first-child) { text-decoration:underline; text-underline-offset:3px; }
+@media(max-width:960px) {
+  .trail { position:relative; width:fit-content; max-width:96%; margin-bottom:15px; }
+  .spatial .graph-detail { top:60px; }
+}
+@media(max-width:720px) { .spatial .graph-detail { top:0; } .inspect-open { top:64px; } }

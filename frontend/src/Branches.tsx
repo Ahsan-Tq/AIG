@@ -34,6 +34,6 @@ export function Branches({ data, current, choose, roots, failed }: {
       <ul>{roots.map(folder)}</ul>
     </details>
     {failed && <span>Domain list unavailable</span>}
-    {current && <button className="all-network" onClick={() => choose()}>All knowledge · Clear {current.name} ×</button>}
+
   </div>
 }

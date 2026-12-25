@@ -161,7 +161,7 @@ function App() {
           <button className="back" onClick={() => setSaved(undefined)}>← All entries</button>
           <Response entry={saved} busy={busy} onResearch={researchAgain}/>
         </> : <>
-          <KnowledgeGraph count={library?.count ?? 0} open={read} busy={busy}/>
+          <KnowledgeGraph refreshLibrary={refresh} count={library?.count ?? 0} open={read} busy={busy}/>
           <h2 className="mt-7 saved-title"><Database />Saved entries</h2>
           {library?.count === 0 && <p>Your first sourced answer will appear here.</p>}
           {loadError && <p role="alert" className="warning">Unable to load this entry. Please retry.</p>}

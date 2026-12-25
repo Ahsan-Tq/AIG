@@ -4,6 +4,7 @@ import { get } from './api'
 import './graph.css'
 import { Branches, type Branch } from './Branches'
 
+import { pathTo, type Visit } from './navigation'
 import { layout, type GraphData, type Point } from './graphLayout'
 
 const Space = lazy(() => import('./Space').catch(() => ({default: FailedSpace})))
@@ -19,7 +20,9 @@ export async function rememberGraph() {
   } catch { /* The first successful graph read will set the baseline. */ }
 }
 
+type SyncRow = { id:number; question:string; concept:number|null; status:string }
 type Neighborhood = {
+  mentions: { entry_id:number; number:number; quote:string; title:string; url:string; excerpt:string }[]
   aliases: string[]
   neighbors: { id: number; name: string; hops: number }[]
   evidence: { relationship_id: number; entry_id: number; number: number; quote: string
@@ -39,7 +42,8 @@ function splitLabel(name: string) {
   return [name.slice(0, split), rest.length > 19 ? rest.slice(0, 18) + '…' : rest]
 }
 
-function NetworkMap({ data, selected, select, focused, diagram }: Selection & {
+function NetworkMap({ data, selected, select, focused, diagram, reset }: Selection & {
+  reset: () => void
   diagram: ReturnType<typeof layout>
 }) {
   const { points, paths, width, height, adjacent } = diagram
@@ -74,6 +78,9 @@ function NetworkMap({ data, selected, select, focused, diagram }: Selection & {
   return <div className="network-map">
     <svg ref={svg} viewBox={[-width/2, -height/2, width, height].join(' ')}
       aria-label="Directed concept graph" role="group"
+      onClick={e => {
+        if (!moved.current && e.target===e.currentTarget) { setView(home); reset() }
+      }}
       onPointerDown={e => {
         drag.current = { x: e.clientX, y: e.clientY }
         moved.current = false
@@ -147,7 +154,7 @@ function NetworkMap({ data, selected, select, focused, diagram }: Selection & {
       <div className="map-tools">
         <button title="Zoom in" aria-label="Zoom in" onClick={() => zoom(1.3)}><Plus/></button>
         <button title="Zoom out" aria-label="Zoom out" onClick={() => zoom(1/1.3)}><Minus/></button>
-        <button title="Fit graph" aria-label="Fit graph" onClick={() => setView(home)}><Focus/></button>
+        <button title="Fit graph" aria-label="Fit graph" onClick={() => {setView(home);reset()}}><Focus/></button>
       </div>
     </div>
   </div>
@@ -204,6 +211,16 @@ function Inspector({ data, selected, select, focused, open, close }: Selection &
         </details>}
       </div>
     })}
+    {!!info?.mentions?.length && <details open={!direct.length || undefined}>
+      <summary>Topic mentions ({info.mentions.length})</summary>
+      <small>Source wording for this name. A mention alone makes no claim.</small>
+      {info.mentions.map(s=><div className="graph-source" key={s.entry_id+'-'+s.number}>
+        <blockquote>“{s.quote}”</blockquote>
+        <a href={s.url} target="_blank" rel="noopener noreferrer">{s.title} ↗</a>
+        <button onClick={()=>open(s.entry_id)}>Entry #{s.entry_id} · Source [{s.number}]</button>
+        <details><summary>Original excerpt</summary>{s.excerpt}</details>
+      </div>)}
+    </details>}
     {!!indirect.length && <>
       <div className="graph-kicker">Two hops away · {indirect.length}</div>
       <div className="nearby">{indirect.map(n =>
@@ -220,7 +237,8 @@ function Inspector({ data, selected, select, focused, open, close }: Selection &
   </aside>
 }
 
-export function KnowledgeGraph({ count, open, busy }: {
+export function KnowledgeGraph({ count, open, busy, refreshLibrary }: {
+  refreshLibrary: () => Promise<void>
   count: number; open: (id: number) => void; busy: boolean
 }) {
   const [data, setData] = useState<GraphData>()
@@ -229,10 +247,22 @@ export function KnowledgeGraph({ count, open, busy }: {
   const [roots, setRoots] = useState<Branch[]>([])
   const [inspecting, inspect] = useState(false)
   const arrivals = useRef(new Set<number>())
-  function chooseBranch(folder?: Branch, id?: number) {
-    setBranch(folder); choose(id); focus(undefined); inspect(id !== undefined)
+  const [visit,setVisit]=useState<Visit>({})
+  const branch=visit.branch
+  const path=pathTo(roots,branch?.id)
+  function chooseBranch(folder?: Branch, id?: number, restore=false) {
+    setVisit({branch:folder,restore}); choose(id); focus(undefined); inspect(id !== undefined)
   }
-  const [branch, setBranch] = useState<Branch>()
+  function back() { chooseBranch(path.at(-2),undefined,true) }
+  useEffect(()=>{
+    function escape(e:KeyboardEvent) {
+      if (e.key!=='Escape' || document.querySelector('dialog[open]')) return
+      if (branch) back()
+      else if (inspecting) inspect(false)
+    }
+    window.addEventListener('keydown',escape)
+    return ()=>window.removeEventListener('keydown',escape)
+  })
   const [choice, choose] = useState<number>()
   const [focused, focus] = useState<number>()
   function select(id: number, edge?: number) {
@@ -244,63 +274,91 @@ export function KnowledgeGraph({ count, open, busy }: {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [revision, refresh] = useState(0)
-  const [more, setMore] = useState(false)
+  const [statuses, setStatuses] = useState<SyncRow[]>([])
   const [scanning, setScanning] = useState(false)
-  // A small local pass can recover explicit statements from answers that arrived
-  // without usable model metadata. Never call the hosted provider on navigation.
+  const [retry, setRetry] = useState<number>()
+  // Compare durable scan state, including writes from another tab. Keep the
+  // camera and inspector mounted when a poll returns an unchanged snapshot.
   useEffect(() => {
     let live = true
+    let timer: number
+    let last = ''
     async function load() {
-      if (count && !busy) {
-        setScanning(true)
-        try {
-          const response = await fetch('/api/graph/local', { method: 'POST' })
-          if (!response.ok) throw new Error()
-          const result = await response.json()
-          if (live) setMore(result.more)
-        } catch {
-          if (live) setError('Could not index local evidence. Check the backend and retry.')
-        }
-      }
-      if (!live) return
       try {
-        const graph = await get<GraphData>('graph')
-        const hierarchy = await get<{roots: Branch[]}>('graph/hierarchy').catch(() => null)
-        if (live) {
-          const ids = new Set(graph.nodes.map(n=>n.id))
-          arrivals.current = new Set([...ids].filter(id=>observed && !observed.has(id)))
-          observed = ids
-          const roots = hierarchy?.roots ?? []
-          const classified = new Set(roots.flatMap(root => root.concepts))
-          const complete = graph.nodes.every(n=>classified.has(n.id))
-          setRoots(complete ? roots : [])
-          setData(graph)
-          setBranch(undefined)
-          focus(undefined)
+        const status = await get<SyncRow[]>('graph/status')
+        if (!live || JSON.stringify(status) === last) return
+        if (!busy && status.some(row=>row.status === 'pending')) {
+          setStatuses(status)
+          setScanning(true)
+          // Bound each write to three entries. Stop after the initial backlog.
+          for (let i=0; live && i<status.length; i+=3) {
+            const response = await fetch('/api/graph/local', {method:'POST'})
+            if (!response.ok) {
+              setError('Local indexing stopped. Retry the pending entries individually.')
+              break
+            }
+            if (!(await response.json()).more) break
+          }
         }
+        if (!live) return
+        const [graph, hierarchy, next] = await Promise.all([
+          get<GraphData>('graph'),
+          get<{roots: Branch[]}>('graph/hierarchy'),
+          get<SyncRow[]>('graph/status'),
+        ])
+        if (!live) return
+        if (next.length!==count) void refreshLibrary()
+        const ids = new Set(graph.nodes.map(n=>n.id))
+        arrivals.current = new Set([...ids].filter(id=>observed && !observed.has(id)))
+        observed = ids
+        const roots = hierarchy.roots
+        const classified = new Set(roots.flatMap(root => root.concepts))
+        if (graph.nodes.some(n=>!classified.has(n.id))) throw new Error()
+        setRoots(roots)
+        setData(graph)
+        setVisit(old=>({branch:pathTo(roots,old.branch?.id).at(-1)}))
+        setStatuses(next)
+        if (!next.some(row=>row.status==='pending')) setError('')
+        last = JSON.stringify(status)
       } catch {
-        if (live) setError('Could not load the graph.')
+        last = ''
+        if (live) setError('Graph synchronization pending. Check the backend or retry.')
       } finally {
-        if (live) setScanning(false)
+        if (live) {
+          setScanning(false)
+          timer=window.setTimeout(load,5000)
+        }
       }
     }
     void load()
-    return () => { live = false }
+    return () => { live=false; window.clearTimeout(timer) }
   }, [count, revision, busy])
+
+  async function retryLocal(id:number) {
+    setRetry(id)
+    try {
+      const response=await fetch('/api/graph/local?entry_id='+id, {method:'POST'})
+      if (!response.ok) throw new Error()
+      setMessage('Rechecked saved evidence for entry #'+id+'.')
+      refresh(v=>v+1)
+    } catch { setError('Could not recheck saved evidence.') }
+    finally { setRetry(undefined) }
+  }
+  const unresolved=statuses.filter(s=>!s.concept)
   const visible = useMemo(() => {
     if (!data || !branch) return data
     const ids = new Set(branch.concepts)
     const edges = data.edges.filter(e => ids.has(e.subject) || ids.has(e.object))
     const context = new Set(edges.flatMap(e => [e.subject, e.object]))
-    return { ...data, edges, nodes: data.nodes.filter(n => context.has(n.id)) }
+    return { ...data, edges, nodes: data.nodes.filter(n => ids.has(n.id) || context.has(n.id)) }
   }, [data, branch])
   const spatial = !flat && !failed && !!roots.length
   const diagram = useMemo(() => !spatial && visible ? layout(visible) : undefined, [visible, spatial])
   const selected = choice ?? (branch ? branch.concepts[0] : diagram?.hub ?? data?.nodes[0]?.id)
-  async function backfill() {
+  async function backfill(id?:number) {
     setLoading(true); setError(''); setMessage('')
     try {
-      const res = await fetch('/api/graph/backfill?limit=3', { method: 'POST' })
+      const res = await fetch('/api/graph/backfill?limit=3'+(id?'&entry_id='+id:''), { method: 'POST' })
       const result = await res.json()
       if (!res.ok) { setError(result.detail || 'Indexing failed.'); return }
       const entries = result.reviewed === 1 ? 'entry' : 'entries'
@@ -325,13 +383,19 @@ export function KnowledgeGraph({ count, open, busy }: {
     {data && <Branches data={data} roots={roots} failed={!roots.length} current={branch} choose={chooseBranch}/>}
     {data && visible && (spatial || (diagram && selected !== undefined)) ?
       <div className={'graph-body' + (spatial ? ' spatial' : '')}>
+        <div className="trail" role="group" aria-label="Hierarchy path">
+          {branch && <button aria-label="Back one level" title="Back one level (Esc)" onClick={back}>←</button>}
+          <button aria-label="Reset to all domains" onClick={()=>chooseBranch()}>All domains</button>
+          {path.map((b,i)=><span key={b.id}> / <button aria-current={i===path.length-1?'location':undefined}
+            onClick={()=>chooseBranch(b,undefined,i<path.length-1)}>{b.name}</button></span>)}
+        </div>
         {spatial ? <Suspense fallback={<div className="graph-empty">Loading 3D view…</div>}>
-          <Space data={data} roots={roots} arrivals={arrivals.current} branch={branch}
+          <Space data={data} roots={roots} arrivals={arrivals.current} visit={visit}
             selected={inspecting ? selected : undefined} select={select} choose={chooseBranch} fallback={()=>setFailed(true)}/>
-        </Suspense> : <NetworkMap key={branch?.id} diagram={diagram!} focused={focused} data={visible} selected={selected!} select={select}/>}
+        </Suspense> : <NetworkMap reset={()=>chooseBranch()} key={branch?.id} diagram={diagram!} focused={focused} data={visible} selected={selected!} select={select}/>}
         {selected !== undefined && (!spatial || inspecting) && <Inspector key={selected + '-' + focused}
           close={spatial ? ()=>inspect(false) : undefined} focused={focused} data={data} selected={selected} select={id => {
-            if (!visible.nodes.some(n => n.id === id)) setBranch(undefined)
+            if (!visible.nodes.some(n => n.id === id)) setVisit({})
             select(id)
           }} open={open}/>}
         {spatial && !inspecting && selected !== undefined &&
@@ -342,15 +406,35 @@ export function KnowledgeGraph({ count, open, busy }: {
         : !count ? 'Research a question to start building your graph.'
         : 'No supported relationships found yet. Saved answers are still available below.'}
     </div>}
-    {more && <div className="graph-actions row">
-      <span>More saved answers are available to scan without API calls.</span>
-      <button disabled={scanning || loading || busy} onClick={() => refresh(v => v + 1)}>
-        <ScanLine/>Scan more locally
-      </button>
-    </div>}
+    {scanning && <div role="status" className="graph-note">Checking saved topics locally…</div>}
+    {statuses.length>0 && <details className="sync-list">
+      <summary>Topic index · {statuses.length-unresolved.length}/{statuses.length} linked
+        {!!unresolved.length && ' · '+unresolved.length+' need attention'}</summary>
+      {[...unresolved,...statuses.filter(row=>row.concept)].map(row=>{
+        const node=data?.nodes.find(n=>n.id===row.concept)
+        return <div key={row.id} className="sync-row">
+          <button onClick={()=>open(row.id)}>#{row.id} {row.question}</button>
+          {node ? <button className="topic-link" onClick={()=>{
+            const leaf=(items:Branch[]):Branch|undefined=>{
+              for (const b of items) {
+                if (b.direct.includes(node.id)) return b
+                const nested=leaf(b.children)
+                if (nested) return nested
+              }
+            }
+            chooseBranch(leaf(roots),node.id)
+            document.querySelector('.graph-body')?.scrollIntoView({block:'center'})
+          }}>{node.name} ↗</button> : <>
+            <span>{row.status==='pending'?'Pending':row.status==='claims'?'Claims only · topic unverified':'No verified topic'}</span>
+            <button disabled={busy || loading || !!retry} onClick={()=>retryLocal(row.id)}>Retry locally</button>
+            <button disabled={busy || loading || !!retry} onClick={()=>backfill(row.id)}>Review with Groq</button>
+          </>}
+        </div>
+      })}
+    </details>}
     {!!data?.pending && <div className="graph-actions row">
       <span>Optional · Send excerpts from up to 3 entries to Groq for review</span>
-      <button disabled={scanning || loading || busy} onClick={backfill}>
+      <button disabled={scanning || loading || busy} onClick={()=>backfill()}>
         {loading ? <LoaderCircle className="animate-spin"/> : <ScanLine/>}
         {loading ? 'Reviewing…' : 'Review ' + Math.min(3, data.pending) + (data.pending === 1 ? ' entry' : ' entries')}
       </button>
