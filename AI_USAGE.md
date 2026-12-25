@@ -1,5 +1,11 @@
 # AI assistance and evaluation
 
+## Graph synchronization verification
+
+Codex traced a missing concept through saved citations, local extraction markers, the graph API and the viewer. It rehearsed reconciliation on a database copy and compared the upgraded database against its SQLite backup. All prior rows were retained. The local browser showed 12 linked entries, 15 concepts and seven relationships after restart. The inspector exposed the original citation in the Fashion Brands branch.
+
+An isolated browser exercise used mocked providers, a test encoder and a temporary database. Research in one tab updated the other tab automatically. Explicit repeat research increased the evidence count from one to two without changing the two nodes or single edge. Normal recall kept the two saved versions. No live Groq or Tavily requests were used. The production build, 140 backend tests and nine frontend tests passed.
+
 ## Development assistance
 
 The project owner supplied the university project goal, scope, stack, seven-day target and design direction. OpenAI Codex assisted with implementation, documentation, tests and local verification.
@@ -28,7 +34,7 @@ Codex implemented normalization, curated equivalences, candidate ranking, eviden
 
 ## Graph extraction
 
-For newly generated explanations, Groq is asked to append at most 12 structured candidate claims to the same response. Direct recall and graph traversal stay local. Codex added a local fallback for saved answers missing graph metadata. Opening Knowledge scans a bounded batch of stored citations with deterministic text rules. Only the optional Groq review sends those excerpts to the configured language model. Each click covers up to three entries in one request. AIG validates candidate text and original references before storing edges. Humans should review disputed evidence and decide whether a source is reliable.
+For newly generated explanations, Groq is asked to append at most 12 structured candidate claims to the same response. Direct recall and graph traversal stay local. Codex added a local fallback for saved answers missing graph metadata. New answers are scanned locally after saving. Opening Knowledge checks older entries in batches of three. Only the optional Groq review sends those excerpts to the configured language model. Each click covers up to three entries in one request. AIG validates candidate text and original references before storing edges. Humans should review disputed evidence and decide whether a source is reliable.
 
 ## What was verified
 

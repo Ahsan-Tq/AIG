@@ -13,8 +13,9 @@ The original seven-day project plan is organized here by milestone. A completed 
 | Phase 2C refinement — Entity resolution | Canonical names, stored aliases, advisory local similarity, backed-up graph upgrade and labeled arrows with evidence | 28 additional resolution and migration cases, repeated startup, a verified local upgrade and browser inspection |
 | Hierarchical memory | Eight roots, incremental classification, local category ranking and expandable branches | 15 taxonomy cases plus browser checks of focus, evidence and reset |
 | Monochrome workspace and spatial memory | Interactive research portrait, 3D branch navigation and accessible 2D fallback | Five layout tests, live browser inspection, simulated WebGL outage and RTX 3060 camera timing |
+| Graph synchronization and navigation | Cited topic mentions, automatic local reconciliation, recovery controls and reversible camera navigation | Seven synchronization cases, four camera and breadcrumb tests, two-tab browser check and SQLite comparison after migration |
 
-The latest review ran 133 backend tests with no failures and a successful production build. Search and generation used test doubles. See the [changelog](CHANGELOG.md) and [AI concepts](AI_CONCEPTS.md) for implementation details and limits.
+The latest review ran 140 backend tests with no failures and a successful production build. Search and generation used test doubles. See the [changelog](CHANGELOG.md) and [AI concepts](AI_CONCEPTS.md) for implementation details and limits.
 
 ## Planned
 

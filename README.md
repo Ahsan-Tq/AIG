@@ -23,6 +23,8 @@ On upgrade, rebuild the frontend and restart the server. Refresh any cached page
 
 **Knowledge** opens the 3D memory network. Each glowing point represents one canonical concept. Solid lines connect recorded claims. Wire outlines show organizational groups and dashed empty outlines contain no acquired knowledge. Shared concepts move into the chosen branch. Hover to highlight, select a domain to move closer and select a point to inspect evidence. Zoom in for finer labels. **Inspect concept** provides a list when points overlap.
 
+Click a domain and then its child labels to move deeper. The floating arrow and Escape return one level and restore the previous camera view. Click an ancestor in the breadcrumb to jump back. **All domains**, Home or a click on empty canvas clears focus and returns to the eight roots. Focus and return use the same 700 ms easing.
+
 Drag to orbit, right-drag to pan and scroll to zoom. With the 3D canvas focused, use the arrow keys to rotate, Shift with arrows to pan, plus or minus to zoom and Home to reset. Use **Browse domains** with Tab and Enter for branch access. Reduced motion preferences suppress the portrait animation and camera transitions.
 
 **2D** offers labeled arrows, direct keyboard selection with Enter or Space, pan and zoom. It activates automatically if WebGL 2 is unavailable. Follow connected concepts and two-hop neighbors in the inspector. A path indicates connectivity only.
@@ -39,7 +41,11 @@ For an existing Phase 2C installation, stop the old server, rebuild the frontend
 
 ### Index earlier answers
 
-Opening **Knowledge** checks up to three unscanned entries locally. Select **Scan more locally** to process another batch. This uses the cited excerpts already stored on your computer. No API key or quota is needed. Each proposed statement goes through the graph evidence checks. If no source supports a recognized relationship, the graph stays empty.
+AIG scans the cited excerpts locally after saving each answer. On upgrade it backs up SQLite before adding the topic index. Opening **Knowledge** automatically reconciles earlier entries in batches of three, including older scans that found no matches. While open, Knowledge checks for changes every five seconds. Local indexing uses no provider quota.
+
+Open **Topic index** below the graph to jump from a saved question to its concept. **Topic mentions** show where the name occurs. A mention can support a standalone concept even when the excerpt supplies no supported relationship. The inspector lists factual claims separately.
+
+Unlinked entries appear first. **Pending** means the scan has yet to finish. **Claims only** means a relationship was found but the topic itself remains unverified. **No verified topic** means local extraction could not establish a match. Try **Retry locally** or explicitly request **Review with Groq** for candidate relationships. Neither operation guarantees that the source contains enough evidence.
 
 **Review entries** is optional. It sends the first 1,000 characters of up to five cited excerpts per entry to the configured language model. Each click covers up to three entries in one Groq request and uses no Tavily calls. Local scans and Groq reviews are tracked separately. The equivalent PowerShell request for a one-entry Groq review is below.
 
@@ -103,9 +109,9 @@ Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpo
 
 ## Verify
 
-On Node 24 run `node --test frontend/constellation.test.mjs` for the five layout checks. For optional local diagnostics, build the frontend and run `node frontend/check-rendering.mjs`. Open [the fallback check](http://127.0.0.1:8010/no-webgl.html) and select Knowledge. Expect the 2D map. Open [the timing check](http://127.0.0.1:8010/frame-check.html), select Knowledge and click a domain. The footer measures intervals between render submissions during movement. Rebuild to remove the diagnostic pages before distributing the app.
+On Node 24 run `node --test frontend/constellation.test.mjs frontend/navigation.test.mjs` for nine layout and navigation checks. For optional local diagnostics, build the frontend and run `node frontend/check-rendering.mjs`. Open [the fallback check](http://127.0.0.1:8010/no-webgl.html) and select Knowledge. Expect the 2D map. Open [the timing check](http://127.0.0.1:8010/frame-check.html), select Knowledge and click a domain. The footer measures intervals between render submissions during movement. Rebuild to remove the diagnostic pages before distributing the app.
 
-After hierarchical memory, **133 backend tests passed, 0 failed**. The production build succeeded. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
+After graph synchronization, **140 backend tests passed, 0 failed**. The production build succeeded. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
@@ -133,11 +139,11 @@ To verify in a browser without spending provider quota, use a question already i
 ### Graph checks without provider quota
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q backend/tests/test_graph.py backend/tests/test_resolution.py backend/tests/test_taxonomy.py
+.\.venv\Scripts\python.exe -m pytest -q backend/tests/test_graph.py backend/tests/test_resolution.py backend/tests/test_taxonomy.py backend/tests/test_sync.py
 Invoke-RestMethod -Uri 'http://127.0.0.1:8010/api/graph'
 ```
 
-The first command runs 78 isolated cases. The second reads the running server and returns nodes, edges and the pending entry count. A fresh database returns empty lists and zero pending entries.
+The first command runs the isolated graph regression cases. The second reads the running server and returns nodes, edges and the pending entry count. A fresh database returns empty lists and zero pending entries.
 
 ## API
 
@@ -145,6 +151,8 @@ The first command runs 78 isolated cases. The second reads the running server an
 - GET /api/graph returns concept IDs, names and display categories, explicit edges with polarity and conflict IDs, and the pending count.
 - GET /api/graph/concepts/{id}?depth=2&direction=both returns aliases, hop distances and original evidence for incident edges. Depth accepts 1–3 and direction accepts `in`, `out` or `both`. Direction filters traversal. The evidence inspector always covers all direct claims.
 - GET /api/graph/concepts/{id}/similar returns at most three local name matches. An unavailable encoder can return 503 without blocking graph inspection.
+- GET /api/graph/status returns each saved question, its topic concept ID if verified, local status and model review flag.
+- Add `?entry_id=N` to either graph POST endpoint below to recheck a specific saved entry. An unknown ID returns 404.
 - POST /api/graph/local scans the next three locally unchecked entries and returns the number scanned, supported matches and whether more remain.
 - POST /api/graph/backfill?limit=3 processes one batch of 1–3 pending entries. Missing credentials, a busy indexer and extraction failure return 503, 409 and 502 respectively.
 

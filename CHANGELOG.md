@@ -2,6 +2,12 @@
 
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
+## Topic synchronization and hierarchy navigation
+
+- `3f429d6` indexes cited topic mentions separately from factual relationships. The local pass now recognizes supported definitions with relative clauses and can revisit historical zero-match entries. Verified names reuse the existing canonical identity.
+- `8de113e` adds the topic index, per-entry recovery controls, automatic updates, hierarchical label filtering and 700 ms camera transitions. Escape, Back, breadcrumbs and canvas reset work without scrolling out.
+- Verification passed with 140 backend tests, nine frontend tests and a production build. Browser checks covered the recovered Polo Ralph Lauren citation, hierarchy navigation and two-tab updates using isolated mocked research.
+
 ## Monochrome workspace and spatial memory
 
 - `6370853` introduced the local IBM Plex Mono interface, interactive research portrait, Three.js memory view and keyboard-accessible SVG fallback. Sandbox remains a placeholder.

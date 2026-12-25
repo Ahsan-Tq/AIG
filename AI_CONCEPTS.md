@@ -178,3 +178,14 @@ A taxonomy groups specific topics beneath broader ones. In [taxonomy.py](backend
 [Memory.rank](backend/semantic.py) computes global cosine matches first. Matching query cues, category names or concept names identify relevant categories. Within equivalence groups, matching entries receive a 0.035 ranking bonus. The displayed cosine and minimum threshold stay unchanged. The top three retain the strongest global match. Exact recall remains first.
 
 **Verification and limits.** All 15 cases in [test_taxonomy.py](backend/tests/test_taxonomy.py) passed, including empty roots, minor items, unrelated domains, deep definitions, duplicate prevention, cross-domain ranking, word boundaries and restart. The rule set has limited English coverage. Context can misplace ambiguous terms and labels shared between branches can give unrelated entries a bonus. The bonus is heuristic. Full traversal and global scoring target small libraries. These checks do not measure open-domain classification accuracy.
+
+
+## Evidence-backed topic indexing
+
+A mention identifies a concept in a source. A triple makes a specific assertion about it. Keeping these separate allows a semantic network to contain a node with no incident factual edges.
+
+[topic_mentions and validate](backend/graph.py) propose a subject from question patterns, an answer opening or an excerpt heading. A candidate needs a matching name span in a cited excerpt and a consistent canonical identity. A separate sentence check validates each relationship, including definitions followed by supported relative clauses. Context words help classify the topic without generating extra facts.
+
+[Store.save_relationships](backend/store.py) checks the original citation and appends unique references. [KnowledgeGraph](backend/graph.py) includes standalone topics when refreshing NetworkX. The [viewer](frontend/src/Graph.tsx) follows taxonomy children and shows source mentions separately from assertions. Traversal supplies navigation only.
+
+All seven [synchronization tests](backend/tests/test_sync.py) passed. They cover historical misses, repeated research, restart, lineage, distinct names, unsupported topics and rejected claims. The English patterns can miss paraphrases and ambiguous subjects. A name match cannot establish source reliability or resolve every homonym.
