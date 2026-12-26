@@ -17,6 +17,7 @@ from .providers import ResearchError, configured_providers
 from .research import respond
 from .semantic import EmbeddingUnavailable, Memory, encode
 from .store import Store
+from .sandbox import Command, snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -51,6 +52,32 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
     backfill_lock = asyncio.Lock()
     app = FastAPI(title="AIG")
     search, model, missing = providers or configured_providers(config)
+
+    changed = asyncio.Condition()
+
+    @app.get("/api/sandbox")
+    async def sandbox(after: int | None = Query(None, ge=1)):
+        if after is not None:
+            async with changed:
+                if await run_in_threadpool(store.experiment_revision) == after:
+                    try:
+                        await asyncio.wait_for(changed.wait(), timeout=5)
+                    except asyncio.TimeoutError:
+                        if await run_in_threadpool(store.experiment_revision) == after:
+                            return None
+        return await run_in_threadpool(snapshot, store)
+
+    @app.post("/api/sandbox")
+    async def control(command: Command):
+        try:
+            state = await run_in_threadpool(snapshot, store, command)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        if state is None:
+            raise HTTPException(409, "Experiment changed in another tab. Synchronizing.")
+        async with changed:
+            changed.notify_all()
+        return state
 
     @app.get("/api/health")
     def health():
