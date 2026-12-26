@@ -1,8 +1,12 @@
 # AI assistance and evaluation
 
-## Phase 3 verification
+## Phase 3.0 cleanup
 
-Codex implemented the deterministic simulation, procedural pixel artwork, Phaser viewer, observation terminal and evaluation tests. The simulation runs on local Python rules and learned statistics. It sends zero requests to Groq or Tavily.
+Codex removed the previous simulation and checked exact recall, the Knowledge graph and the empty Sandbox in the running app. The research regression tests use mocked external providers. The active database checksum matched the value recorded when the old server stopped.
+
+## Archived Phase 3 verification
+
+Codex implemented the deterministic simulation, procedural pixel artwork, Phaser viewer, observation terminal and evaluation tests. The simulation ran on local Python rules and learned statistics. It sent zero requests to Groq or Tavily.
 
 The full run passed 148 Python tests and nine Node layout and navigation tests. The production build succeeded with a Phaser chunk size warning. Starlette reported its existing TestClient deprecation warning. The Sandbox tests used temporary SQLite files. A separate two-run seed 42 comparison measured 147 then 153 observed tiles and seven then six beacons over 120 steps per run.
 

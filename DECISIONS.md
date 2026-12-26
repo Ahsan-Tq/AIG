@@ -1,14 +1,12 @@
 # AIG decisions
 
-## Phase 3 · One shared experiment
+## Phase 3.0 · Empty Sandbox workspace
 
-[habitat.py](backend/habitat.py) owns collision rules and effects. [agent.py](backend/agent.py) receives the observed map, learns outcome statistics and scores goals. [sandbox.py](backend/sandbox.py) coordinates the transition. This lets a test replay an experiment without Phaser, a language model or a network connection.
+The Sandbox tab renders an empty accessible section inside AIG's shared navigation and visual theme. The previous implementation remains available at [a5d5152](https://github.com/Ahsan-Tq/AIG/tree/a5d5152). Its dedicated renderer, assets, simulation, endpoints and storage methods have been retired together.
 
-The browser paces one POST per step. Python chooses the action, and SQLite commits the updated world, skills, episode and revision together under a writer lock. Simultaneous commands against the same revision yield one commit. Revision-based HTTP long polling uses the existing FastAPI and Vite setup. An asynchronous condition wakes observers on commit. A five-second timeout checks for missed changes. Playback belongs to the initiating tab and background throttling can reduce speed.
+The removal requires no database migration. Existing installations retain their experimental tables. A private SQLite backup preserves the final experiment. New installations create only the research and knowledge schema. Backups stay outside version control.
 
-Experimental tables are created alongside existing research tables. A first visit initializes the world. Reset can preserve all trials because object mechanics are shared across seeds. The latest 20 events are returned to the browser, while the SQLite history grows until cleared. Research matches use a read-only canonical name lookup. Game effects never become cited research.
-
-Phaser loads only when opening Sandbox. The original pixel textures in [sprites.ts](frontend/src/sandbox/sprites.ts) can be replaced independently of the scene. The canvas projects grid coordinates to a diamond, orders sprites by ground height and interpolates movement between committed positions. The extra Phaser bundle exceeds the Vite chunk warning threshold.
+Future work starts with a validated scenario generated from a prompt. The [roadmap](ROADMAP.md) describes how environment construction, perception, decisions, telemetry, learning and visual evaluation will build on it.
 
 ## Graph identity and consolidation
 

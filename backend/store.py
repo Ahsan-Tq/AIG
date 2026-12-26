@@ -1,4 +1,3 @@
-import json
 import sqlite3
 import unicodedata
 from contextlib import closing
@@ -44,16 +43,6 @@ class Store:
             # executescript implicitly commits an open transaction. Keep schema and
             # consolidation in a single transaction so a failed migration rolls back.
             schema = """
-                CREATE TABLE IF NOT EXISTS experiment (
-                    id INTEGER PRIMARY KEY CHECK(id=1),
-                    revision INTEGER NOT NULL,
-                    world TEXT NOT NULL,
-                    skills TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS episodes (
-                    revision INTEGER PRIMARY KEY,
-                    snapshot TEXT NOT NULL
-                );
                 CREATE TABLE IF NOT EXISTS entries (
                     id INTEGER PRIMARY KEY,
                     question TEXT NOT NULL,
@@ -441,43 +430,3 @@ class Store:
                 JOIN relationships r ON r.id=relationship_id
                 WHERE r.subject=? OR r.object=? ORDER BY relationship_id, e.entry_id, e.number
             """, (concept, concept))]
-
-
-    def experiment(self, transition, expected=None):
-        """Commit a world, its action statistics and one episode as a unit."""
-        with closing(self.connect()) as db, db:
-            db.execute("BEGIN IMMEDIATE")
-            row = db.execute("SELECT * FROM experiment WHERE id=1").fetchone()
-            revision = row["revision"] if row else 0
-            if expected is not None and expected != revision:
-                return None
-            world = json.loads(row["world"]) if row else None
-            skills = json.loads(row["skills"]) if row else {}
-            if not row or expected is not None:
-                world, episode, clear = transition(world, skills)
-                revision += 1
-                if clear:
-                    db.execute("DELETE FROM episodes")
-                db.execute("INSERT OR REPLACE INTO experiment VALUES (1,?,?,?)",
-                           (revision, json.dumps(world), json.dumps(skills)))
-                db.execute("INSERT INTO episodes VALUES (?,?)", (revision, json.dumps(episode)))
-            recent = [json.loads(r[0]) for r in db.execute(
-                "SELECT snapshot FROM episodes ORDER BY revision DESC LIMIT 20")]
-            # Only resolve names from observed tiles. Research is read-only here.
-            references = {}
-            for kind in set(world["known"].values()):
-                concept = db.execute("SELECT id,name FROM concepts WHERE canonical=?",
-                                     (resolve(kind)[0],)).fetchone()
-                if concept:
-                    source = db.execute("""
-                        SELECT e.id, e.question, t.number FROM topic_evidence t
-                        JOIN entries e ON e.id=t.entry_id WHERE t.concept=?
-                        ORDER BY e.id DESC, t.number LIMIT 1
-                    """, (concept["id"],)).fetchone()
-                    references[kind] = dict(concept, source=dict(source) if source else None)
-            return revision, world, skills, recent, references
-
-    def experiment_revision(self):
-        with closing(self.connect()) as db:
-            row = db.execute("SELECT revision FROM experiment WHERE id=1").fetchone()
-            return row[0] if row else 0

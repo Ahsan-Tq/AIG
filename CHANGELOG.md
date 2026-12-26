@@ -2,7 +2,13 @@
 
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
-## Phase 3 · Autonomous isometric Sandbox
+## Phase 3.0 · Clean Sandbox foundation
+
+- Kept the Sandbox tab and cleared the workspace. Removed Meadow Island, its agent, simulation controls, telemetry, procedural assets, Phaser dependency and API endpoints.
+- Preserved the prior implementation at [a5d5152](https://github.com/Ahsan-Tq/AIG/tree/a5d5152). Existing research and experimental tables remain intact.
+- Documented the prompt-driven roadmap through Phase 3.7. The production build and all 140 remaining backend and nine frontend tests passed. Eight tests belonged to the retired simulation.
+
+## Archived Phase 3 · Autonomous isometric Sandbox
 
 - `3888b31` adds seeded world rules, partial perception, A* routes, utility scoring, online outcome averages, episodic storage and revision-checked FastAPI controls.
 - `13a2cc7` adds the Phaser island, original pixel sprites, playback, camera and editing controls, live telemetry and experimental memory management.

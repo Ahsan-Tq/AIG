@@ -14,9 +14,9 @@ The original seven-day project plan is organized here by milestone. A completed 
 | Hierarchical memory | Eight roots, incremental classification, local category ranking and expandable branches | 15 taxonomy cases plus browser checks of focus, evidence and reset |
 | Monochrome workspace and spatial memory | Interactive research portrait, 3D branch navigation and accessible 2D fallback | Five layout tests, live browser inspection, simulated WebGL outage and RTX 3060 camera timing |
 | Graph synchronization and navigation | Cited topic mentions, automatic local reconciliation, recovery controls and reversible camera navigation | Seven synchronization cases, four camera and breadcrumb tests, two-tab browser check and SQLite comparison after migration |
-| Phase 3 — Autonomous Sandbox | One seeded isometric habitat, utility policy, A*, local trial learning, real-time observation and editing | Eight sandbox tests, repeated 120-step trials and browser checks of playback, retention, camera and edits |
+| Phase 3.0 — Clean Sandbox foundation | Empty workspace under the existing navigation, with the earlier experiment archived in Git | Verified empty tab, research recall, graph display and SQLite preservation |
 
-The latest review ran 148 backend tests with no failures and a successful production build. Search and generation used test doubles. See the [changelog](CHANGELOG.md) and [AI concepts](AI_CONCEPTS.md) for implementation details and limits.
+The latest review ran 140 backend tests with no failures and a successful production build. Search and generation used test doubles. See the [changelog](CHANGELOG.md) and [AI concepts](AI_CONCEPTS.md) for implementation details and limits.
 
 ## Planned
 
@@ -25,4 +25,16 @@ The latest review ran 148 backend tests with no failures and a successful produc
 | Evidence quality | Measure missed aliases and false merges on labeled terms. Evaluate stale evidence and conflicts beyond explicit negation and single-value checks. | Test a fixed set of conflicting claims and inspect supporting excerpts. |
 | Evaluation and delivery | Expand paraphrase and near-miss cases, measure latency and provider usage, and rehearse installation. | Reproduce results from a clean checkout and report failed cases alongside successes. |
 
-Phase 2C delivers the graph milestone formerly proposed for Phase 3. The next milestone is a labeled evaluation of extraction quality and conflict handling. Formal logical inference and autonomous topic selection remain future work.
+## Planned prompt-driven Sandbox
+
+The visual direction is refined 2.5D isometric pixel art within AIG's monochromatic workspace. The following phases describe future work.
+
+| Phase | Scope | Acceptance check |
+| --- | --- | --- |
+| 3.1 | Scenario generation engine | Convert a user prompt into a validated scenario with objects, constraints and initial conditions. Reject invalid specifications before constructing the world. |
+| 3.2 | 2.5D isometric environment construction | Build the terrain and objects from that scenario and verify spatial consistency and collisions. |
+| 3.3 | Agent perception | Expose only observations available through the agent's sensors. Test hidden and newly visible objects. |
+| 3.4 | Autonomous decision-making and knowledge retrieval | Choose feasible actions and trace how recalled evidence and observations influenced each choice. |
+| 3.5 | Live observation telemetry | Show actions, state changes and outcomes that can be checked against recorded events. |
+| 3.6 | Persistent experiential learning | Revisit a scenario and compare decisions with and without retained experience. Keep simulated results separate from researched facts. |
+| 3.7 | Visual refinement and evaluation | Refine pixel art and motion, then evaluate readability, performance and reproducibility. |
