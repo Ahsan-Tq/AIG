@@ -1,5 +1,15 @@
 # AIG decisions
 
+## Phase 3 · One shared experiment
+
+[habitat.py](backend/habitat.py) owns collision rules and effects. [agent.py](backend/agent.py) receives the observed map, learns outcome statistics and scores goals. [sandbox.py](backend/sandbox.py) coordinates the transition. This lets a test replay an experiment without Phaser, a language model or a network connection.
+
+The browser paces one POST per step. Python chooses the action, and SQLite commits the updated world, skills, episode and revision together under a writer lock. Simultaneous commands against the same revision yield one commit. Revision-based HTTP long polling uses the existing FastAPI and Vite setup. An asynchronous condition wakes observers on commit. A five-second timeout checks for missed changes. Playback belongs to the initiating tab and background throttling can reduce speed.
+
+Experimental tables are created alongside existing research tables. A first visit initializes the world. Reset can preserve all trials because object mechanics are shared across seeds. The latest 20 events are returned to the browser, while the SQLite history grows until cleared. Research matches use a read-only canonical name lookup. Game effects never become cited research.
+
+Phaser loads only when opening Sandbox. The original pixel textures in [sprites.ts](frontend/src/sandbox/sprites.ts) can be replaced independently of the scene. The canvas projects grid coordinates to a diamond, orders sprites by ground height and interpolates movement between committed positions. The extra Phaser bundle exceeds the Vite chunk warning threshold.
+
 ## Graph identity and consolidation
 
 **Identity.** A deterministic comparison key makes ingestion and migration agree. Use a small English count-noun vocabulary and reviewed aliases so suffix stripping cannot turn “Mars” into “Mar”. Keep qualifying words. Store every distinct accepted surface form in `concept_aliases`. Earlier versions retained only the node name and source quotes, so some historical spellings exist only in the quotes. Category labels use heuristics for display and comparison.

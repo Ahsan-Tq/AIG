@@ -2,6 +2,12 @@
 
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
+## Phase 3 · Autonomous isometric Sandbox
+
+- `3888b31` adds seeded world rules, partial perception, A* routes, utility scoring, online outcome averages, episodic storage and revision-checked FastAPI controls.
+- `13a2cc7` adds the Phaser island, original pixel sprites, playback, camera and editing controls, live telemetry and experimental memory management.
+- All 148 backend and nine frontend tests passed. A retained-memory run avoided two unsuccessful interactions observed on the first run. The production build passed with a size warning for the lazy-loaded Phaser bundle.
+
 ## Topic synchronization and hierarchy navigation
 
 - `3f429d6` indexes cited topic mentions separately from factual relationships. The local pass now recognizes supported definitions with relative clauses and can revisit historical zero-match entries. Verified names reuse the existing canonical identity.
@@ -10,7 +16,7 @@ Milestones follow the Git history. Phase 2A is the persistent recall milestone p
 
 ## Monochrome workspace and spatial memory
 
-- `6370853` introduced the local IBM Plex Mono interface, interactive research portrait, Three.js memory view and keyboard-accessible SVG fallback. Sandbox remains a placeholder.
+- `6370853` introduced the local IBM Plex Mono interface, interactive research portrait, Three.js memory view and keyboard-accessible SVG fallback. This version included the original Sandbox placeholder.
 - `09006e7` added particle placement tests and local diagnostic pages for render timing and WebGL availability.
 - Refresh dependencies with `npm.cmd ci --prefix frontend`, rebuild and reload the page. The database and provider settings are unchanged.
 

@@ -1,6 +1,6 @@
 # AI concepts in AIG
 
-AIG learns by saving answers and their evidence in SQLite. Its model weights stay fixed. This guide describes the code through Phase 2C. The examples use the default similarity threshold of 0.55.
+AIG learns by saving answers and their evidence in SQLite. Its model weights stay fixed. This guide describes the code through Phase 3. The examples use the default similarity threshold of 0.55.
 
 ## One question, three decisions
 
@@ -29,7 +29,7 @@ An agent perceives an environment and selects actions to achieve a goal. PEAS de
 
 **Verification.** `test_empty_refresh_and_unrelated` and `test_missing_search_key_after_gap` passed. They check action selection and stopping when a required service is unavailable.
 
-**Limit.** A user initiates each run. The policy is programmed. Autonomous goal selection, a learned reward function and simulated environments are planned or outside the current scope.
+**Research scope.** Users initiate research. In the separate Sandbox, the local policy selects objectives autonomously and learns the effects of interactions. Utility weights are programmed.
 
 ## Persistent memory — implemented
 
@@ -189,3 +189,18 @@ A mention identifies a concept in a source. A triple makes a specific assertion 
 [Store.save_relationships](backend/store.py) checks the original citation and appends unique references. [KnowledgeGraph](backend/graph.py) includes standalone topics when refreshing NetworkX. The [viewer](frontend/src/Graph.tsx) follows taxonomy children and shows source mentions separately from assertions. Traversal supplies navigation only.
 
 All seven [synchronization tests](backend/tests/test_sync.py) passed. They cover historical misses, repeated research, restart, lineage, distinct names, unsupported topics and rejected claims. The English patterns can miss paraphrases and ambiguous subjects. A name match cannot establish source reliability or resolve every homonym.
+
+
+## Phase 3 · Autonomous experimental learning
+
+**Situated agent and PEAS.** A task environment defines performance, environment, actuators and sensors. Here the utility function rewards discovery, inventory, beacons and energy conservation. The environment is a 13 × 13 island, the actuators are a cardinal step, interaction or rest, and the sensors observe tiles within Manhattan distance three. [observe](backend/agent.py) updates a partial map and logs changed observations. The first observation covers 25 of 169 tiles. Remote changes can leave the map temporarily stale.
+
+**Utility and curiosity.** A utility policy ranks feasible objectives by estimated value. [evaluate](backend/agent.py) scores rest, untried interactions, visited locations and exploration frontiers. It discounts walking distance, rewards unknown outcomes and favors restoration as energy falls. Curiosity is the unmapped fraction. Uncertainty is the fraction of known interactive types with no trial under the current inventory context. Seed and tick break ties reproducibly. Scores use hand-set weights, and the policy considers immediate effects. The agent can idle at full energy once useful options run out.
+
+**A* search.** [route](backend/agent.py) expands the lowest sum of path length and minimum Manhattan distance to a goal. This heuristic is a lower bound for four-way unit-cost movement. The planner can target any reachable tile adjacent to an object. It executes one step and replans. Shortest-path guarantees apply to the current known map. The detour test verifies a four-step route around an obstacle and rejects row wrapping.
+
+**Episodic and procedural memory.** An episode records a specific experience. [advance and snapshot](backend/sandbox.py) record the chosen action, position, observation, discoveries and outcome. [Store.experiment](backend/store.py) persists the episode with the resulting state. A procedure captures what to expect from repeating an interaction. [learn](backend/agent.py) updates a mean for each observed energy, crystal and beacon delta using `mean += (sample - mean) / count`. The forge distinguishes loaded and empty inventory. The policy values a crystal at 11 and a beacon at 32, penalizes lost energy and scales positive energy by need. Effects are grouped by object type. Averaging observed gains can underestimate a refill near the energy cap.
+
+**Semantic context.** [Store.experiment](backend/store.py) looks up observed object names using the research graph's canonical identities and retrieves an original topic citation when one exists. The terminal labels these as research matches. Name overlap alone cannot establish real-world properties. Only simulated outcomes update the utility estimates.
+
+**Evaluation.** All eight [sandbox tests](backend/tests/test_sandbox.py) passed. Seed 42 replayed identically with fresh memory. The first 120 steps included one harmful fungus and one unsuccessful forge interaction. Repeating with learned effects avoided both and mapped 153 tiles versus 147. Beacon production fell from seven to six. This example demonstrates changed decisions, with mixed performance across metrics. Other checks cover energy bounds, collisions, partial perception, reopening SQLite, clearing trials, edit validation, concurrency, source preservation and rest at full energy.

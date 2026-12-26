@@ -2,9 +2,23 @@
 
 AIG is a university AI Theory project that answers questions from a growing SQLite library. It starts with zero saved entries. Research adds explanations and cited excerpts. The language and embedding models keep their original weights.
 
-**Phase 2C adds an interactive knowledge graph.** Phase 2A introduced persistent recall and Phase 2B added local semantic retrieval. AIG can now organize explicit claims from cited excerpts into a directed network. Research still starts with a user question. Autonomous research and Sandbox simulations remain planned.
+**Phase 2C adds an interactive knowledge graph.** Phase 2A introduced persistent recall and Phase 2B added local semantic retrieval. AIG can now organize explicit claims from cited excerpts into a directed network. Research still starts with a user question. Autonomous web research remains planned.
 
 [AI concepts and tests](AI_CONCEPTS.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Architecture decisions](DECISIONS.md) · [AI disclosure](AI_USAGE.md)
+
+## Phase 3 · Meadow Island
+
+Open **Sandbox** after starting AIG with the commands below. The first visit creates a paused 13 × 13 habitat with seed 42. The simulation runs locally with no provider credentials. Use **Step** for one decision or **Play** for consecutive decisions. The active Sandbox tab requests each step. Pausing or leaving the page stops new requests from that tab. Another tab can still advance this shared experiment.
+
+- **Observe** the explorer under the white marker. The observer sees the whole island. AIG senses only nearby cells and plans on its remembered map. Its travel, rest, and interactions consume or replenish energy. Crystals can be used at a forge to produce beacons.
+- **Read the terminal** for the next chosen objective and ranked alternatives. Expand the scores and retrieved trials for details. The experience log shows the last completed transition and up to 20 recent episodes. Curiosity measures unmapped area. Uncertainty measures the fraction of known interaction types with no trials in the current inventory context.
+- **Move the camera** by dragging or pressing arrow keys over the focused scene. Scroll or use plus and minus to zoom. Home or the fit control restores the overview.
+- **Edit while paused** using the menu under the island. Select a placement or removal tool, then click the ground tile. AIG observes distant edits when it gets close enough.
+- **Repeat** under Experiment settings. Enter a seed from 0 to 999999 and reset the habitat. Retain memory keeps trial statistics and episodes across seeds. Turning retention off on reset or confirming Clear experimental memory erases all simulated trials and episodes and initializes a fresh habitat. The latter uses the current seed. Research has separate tables.
+
+To reproduce the learning comparison, run `python -m pytest -q backend/tests/test_sandbox.py` in the project virtual environment. The seed 42 test compares two fresh runs and one with retained experience in a disposable world.
+
+The server exposes `GET /api/sandbox` for the current state. A request with `?after=<revision>` waits up to five seconds for a change. `POST /api/sandbox` accepts a revision and an operation of step, reset, edit or forget. Stale commands return 409. Open the FastAPI docs for the command schema.
 
 ## How a question is answered
 
@@ -111,7 +125,7 @@ Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpo
 
 On Node 24 run `node --test frontend/constellation.test.mjs frontend/navigation.test.mjs` for nine layout and navigation checks. For optional local diagnostics, build the frontend and run `node frontend/check-rendering.mjs`. Open [the fallback check](http://127.0.0.1:8010/no-webgl.html) and select Knowledge. Expect the 2D map. Open [the timing check](http://127.0.0.1:8010/frame-check.html), select Knowledge and click a domain. The footer measures intervals between render submissions during movement. Rebuild to remove the diagnostic pages before distributing the app.
 
-After graph synchronization, **140 backend tests passed, 0 failed**. The production build succeeded. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
+For Phase 3, **148 backend tests and nine frontend tests passed, 0 failed**. The production build succeeded. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q

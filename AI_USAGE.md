@@ -1,5 +1,13 @@
 # AI assistance and evaluation
 
+## Phase 3 verification
+
+Codex implemented the deterministic simulation, procedural pixel artwork, Phaser viewer, observation terminal and evaluation tests. The simulation runs on local Python rules and learned statistics. It sends zero requests to Groq or Tavily.
+
+The full run passed 148 Python tests and nine Node layout and navigation tests. The production build succeeded with a Phaser chunk size warning. Starlette reported its existing TestClient deprecation warning. The Sandbox tests used temporary SQLite files. A separate two-run seed 42 comparison measured 147 then 153 observed tiles and seven then six beacons over 120 steps per run.
+
+A disposable server exercised step, playback at 4×, pause, retained reset, placing and removing a rock and reopening the page with six retained trials. The live server was checked at step zero. The browser displayed the existing graph and the new island, including camera zoom and fit. A SQLite backup comparison found all previous research records preserved. These observations cover one browser and a small local library.
+
 ## Graph synchronization verification
 
 Codex traced a missing concept through saved citations, local extraction markers, the graph API and the viewer. It rehearsed reconciliation on a database copy and compared the upgraded database against its SQLite backup. All prior rows were retained. The local browser showed 12 linked entries, 15 concepts and seven relationships after restart. The inspector exposed the original citation in the Fashion Brands branch.
