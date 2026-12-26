@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowRight, Atom, Box, BrainCircuit, ChevronRight, Database, LoaderCircle,
@@ -12,6 +12,7 @@ import { KnowledgeGraph, rememberGraph } from './Graph'
 import { Orb } from './Orb'
 import './style.css'
 
+const Sandbox = lazy(() => import('./sandbox/Sandbox'))
 const pages = { Research: Telescope, Knowledge: Database, Sandbox: Box }
 type Page = keyof typeof pages
 const suggestions = [
@@ -171,12 +172,9 @@ function App() {
           </button>)}
         </>}
       </section>}
-      {page === 'Sandbox' && <section className="sandbox">
-        <div className="wire" aria-hidden="true">{Array.from({length:9},(_,i) =>
-          <Box key={i} strokeWidth={.45} style={{transform:'translateY('+i*6+'px)',opacity:1-i*.1}}/>)}</div>
-        <small>03 / Simulation environment</small>
-        <h1>Sandbox</h1><p>No environment loaded. Simulations are planned for a later phase.</p>
-      </section>}
+      {page === 'Sandbox' && <Suspense fallback={<p role="status">Loading habitat…</p>}>
+        <Sandbox/>
+      </Suspense>}
     </main>
     <dialog ref={settings} className="panel" aria-label="Provider settings">
       <div className="row"><h2>Provider settings</h2>
