@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import {AGENT,arrange,type Point,type World} from './world'
 import {ground,materials} from './terrain'
-import {sprite,sprites} from './sprites'
+import {sprite,sprites,props} from './sprites'
 import {cameraControls} from './camera'
 import {ambience} from './effects'
 import {pen,surface} from './pixel'
@@ -69,11 +69,11 @@ function build(scene:Phaser.Scene,host:HTMLElement,world:World,layout:ReturnType
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches
   const nodes=actors.map((actor,index)=>{
     const variant=actor.sprite==='object.tree'?(world.seed+index)%4:0
-    const texture=actor.sprite+'-'+variant
-    if(!Object.hasOwn(sprites,actor.sprite)) missing.add(actor.sprite)
-    if(!scene.textures.exists(texture)) scene.textures.addCanvas(texture,sprite(actor.sprite,variant))
+    const texture=actor.sprite+'-'+variant+'-'+(actor.color??'neutral')
+    if(!Object.hasOwn(sprites,actor.sprite) && !Object.hasOwn(props,actor.sprite)) missing.add(actor.sprite)
+    if(!scene.textures.exists(texture)) scene.textures.addCanvas(texture,sprite(actor.sprite,variant,actor.color))
     const {x,y}=actor.at
-    if(world.plan.setting!=='space') scene.add.image(x+3,y,'shade').setDepth(1).setScale(actor.id===AGENT ? .65 : 1)
+    if(world.plan.site || world.plan.setting!=='space') scene.add.image(x+3,y,'shade').setDepth(1).setScale(actor.id===AGENT ? .65 : 1)
     const image=scene.add.image(x,y,texture).setOrigin(.5,70/80).setDepth(10+index)
     const float=['drift','orbit','rotate'].includes(actor.animation)
     const pulse=['pulse','blink','bubble','ripple'].includes(actor.animation)

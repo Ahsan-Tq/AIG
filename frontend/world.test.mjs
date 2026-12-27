@@ -4,18 +4,32 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { AGENT, arrange, fit, project, zoomAt } from './src/sandbox/world.ts'
 import { materials } from './src/sandbox/terrain.ts'
-import { sprites } from './src/sandbox/sprites.ts'
+import { sprites, props } from './src/sandbox/sprites.ts'
 
 // Exercise the real Python builder, SQLite reopen and API schema with no provider network.
-const { worlds, objects, agents } = JSON.parse(execFileSync(process.env.PYTHON || 'python',
+const { worlds, objects, agents, props:types, surfaces } = JSON.parse(execFileSync(process.env.PYTHON || 'python',
   ['-m', 'backend.tests.render_fixtures'], { cwd:fileURLToPath(new URL('../',import.meta.url)),encoding:'utf8' }))
 
-test('the registry covers every v1 component, character and terrain',()=>{
+test('the registry covers every registered component, character and terrain',()=>{
   for(const kind of objects) assert.ok(sprites['object.'+kind],kind)
   for(const kind of agents) assert.ok(sprites['agent.'+kind],kind)
+  for(const type of types) assert.ok(props['prop.'+type],type)
+  for(const [base,accent] of Object.values(surfaces).flatMap(group=>Object.entries(group))) {
+    assert.ok(materials['tile.'+base] && materials['tile.'+accent])
+  }
   for(const world of worlds) for(const tile of Object.values(world.tiles)) assert.ok(materials[tile.asset],tile.asset)
-  assert.deepEqual(worlds.map(w=>w.plan.setting).sort(),['forest','island','laboratory','room','space','spacecraft'])
-  assert.equal(new Set(worlds.map(w=>JSON.stringify(arrange(w).cells))).size,6)
+  assert.deepEqual(worlds.filter(w=>w.version===1).map(w=>w.plan.setting).sort(),['forest','island','laboratory','room','space','spacecraft'])
+  assert.equal(new Set(worlds.map(w=>JSON.stringify(arrange(w).cells))).size,12)
+})
+
+test('hallway props retain names and colors through reopening and placement',()=>{
+  const world=worlds.find(w=>w.plan.setting==='school hallway')
+  assert.equal(world.version,2)
+  assert.equal(world.plan.objects.classroom.name,'Classroom door')
+  const {actors}=arrange(world)
+  assert.equal(actors.filter(a=>a.sprite==='prop.storage' && a.color==='blue').length,10)
+  assert.equal(actors.filter(a=>a.sprite==='prop.doorway' && a.color==='brown').length,4)
+  assert.equal(world.objective_target_id,null)
 })
 
 for(const world of worlds) test(world.plan.setting+' preserves all coordinates, depth and target IDs',()=>{

@@ -8,8 +8,45 @@ from unittest.mock import AsyncMock, Mock
 from fastapi.testclient import TestClient
 
 from backend.main import create_app
-from backend.scenario_registry import COMPONENTS, SETTINGS
+from backend.scenario_registry import COMPONENTS, SETTINGS, PROPS, SURFACES
 from backend.tests.test_scenarios import FOREST, ISLAND, LAB, SPACE, generate, plan
+
+
+SCHOOL = "You are a student in a school hallway with lockers and classrooms, and you are just wandering."
+
+
+def ordinary():
+    def place(setting, surface, objects, layout="aisle", role="visitor", outdoor=False):
+        return plan(setting, site=dict(enclosure="outdoor" if outdoor else "indoor", surface=surface),
+                    name=setting.title(), width=16, height=8 if layout == "aisle" else 12,
+                    layout=layout, condition="clear" if outdoor else "lit", role=role,
+                    resources=dict(health=100), objects=objects, objective=None)
+
+    return {
+        SCHOOL: place("school hallway", "tile", {
+            "locker": dict(name="Locker", type="storage", material="metal", count=10, color="blue"),
+            "classroom": dict(name="Classroom door", type="doorway", material="wood", count=4, color="brown"),
+        }, role="student"),
+        "A house with a dining table and armchairs.": place("house", "wood", {
+            "dining_table": dict(name="Dining table", type="table", color="brown"),
+            "chair": dict(name="Armchair", type="seat", interaction="rest", count=4),
+        }, layout="clustered"),
+        "A city street lined with cars and shops.": place("city street", "asphalt", {
+            "car": dict(name="Parked car", type="vehicle", count=5, color="red"),
+            "shop": dict(name="Shop", type="structure", count=3),
+        }, outdoor=True),
+        "A park with trees, benches and trail signs.": place("park", "grass", {
+            "tree": 8, "bench": dict(name="Bench", type="seat", count=3, color="brown"),
+            "sign": dict(name="Trail sign", type="sign", count=2),
+        }, outdoor=True),
+        "A pottery studio with glazed urns and ferns.": place("pottery studio", "floor", {
+            "urn": dict(name="Glazed urn", type="prop", count=3, material="ceramic", color="green"),
+            "fern": dict(name="Fern", type="plant", count=4),
+        }, layout="perimeter"),
+        "An outdoor flea market with stalls.": place("flea market", "paving", {
+            "stall": dict(name="Stall", type="table", count=8, color="yellow"),
+        }, layout="scattered", outdoor=True),
+    }
 
 
 def examples():
@@ -36,7 +73,7 @@ def examples():
 
 
 def run(serve=False):
-    plans = examples()
+    plans = {**examples(), **ordinary()}
 
     async def respond(instructions, prompt, feedback):
         return plans.get(prompt, '{"unsupported":true}')
@@ -60,7 +97,8 @@ def run(serve=False):
             worlds = [client.get(f"/api/scenarios/{row['id']}").json()["world"] for row in rows]
         model.scenario.assert_not_awaited()
         print(json.dumps(dict(worlds=worlds, objects=list(COMPONENTS),
-                              agents=sorted({s.sprite for s in SETTINGS.values()}))))
+                              props=list(PROPS), surfaces=SURFACES,
+                              agents=sorted({s.sprite for s in SETTINGS.values()} | {"resident"}))))
 
 
 if __name__ == "__main__":

@@ -10,6 +10,10 @@ export const materials:Record<string,Material> = {
   'tile.water':{style:'sea',colors:['#278da9','#239db2','#30afbf']},
   'tile.void':{style:'cosmos',colors:['#202339','#242741','#282944']},
   'tile.stardust':{style:'cosmos',colors:['#35335c','#423866','#4b4073']},
+  'tile.tile':{style:'metal',colors:['#dbd6bd','#d3d2c0','#ced0be']},
+  'tile.wood':{style:'metal',colors:['#c68c5a','#d29c68','#cc945f']},
+  'tile.paving':{style:'metal',colors:['#89979e','#8e9caa','#9daab0']},
+  'tile.asphalt':{style:'metal',colors:['#3d434c','#424950','#414956']},
   'tile.floor':{style:'metal',colors:['#657989','#718694','#728392']},
   'tile.grating':{style:'metal',colors:['#435668','#52687e']},
   'tile.carpet':{style:'metal',colors:['#755964','#865965']},
@@ -58,7 +62,7 @@ function paint(ctx:CanvasRenderingContext2D, cell:Cell, world:World) {
     box(color,-half,i,half*2)
   }
   if(metal || space) {
-    const outline=space?'#7973b331':'#243141'
+    const outline=space?'#7973b331':world.plan.site?'#25304155':'#243141'
     for(const s of [-1,1]) {
       line(outline,-31,0,0,s*16)
       line(outline,0,s*16,31,0)
@@ -66,7 +70,15 @@ function paint(ctx:CanvasRenderingContext2D, cell:Cell, world:World) {
     if(metal) {
       line('#e7ffff73',-28,0,0,-14)
       line('#27314399',0,14,28,0)
-      if(kind==='grating') {
+      if(kind==='wood') {
+        for(const i of [-8,0,8]) line('#77462788',i-15,i/2+7,i+15,i/2-7)
+      } else if(kind==='asphalt') {
+        if(world.plan.layout==='aisle' && (world.plan.width>=world.plan.height
+          ? y===Math.floor(world.plan.height/2) : x===Math.floor(world.plan.width/2))) {
+          const direction=world.plan.width>=world.plan.height ? 1 : -1
+          line('#edd89e',-10,-5*direction,10,5*direction,2)
+        }
+      } else if(kind==='grating') {
         for(let i=-12;i<=12;i+=4) line('#273648',i-11,i/2+5,i+10,i/2-5,2)
       } else if(style==='wall') {
         poly('#506079',-22,0,0,-11,22,0,0,11)

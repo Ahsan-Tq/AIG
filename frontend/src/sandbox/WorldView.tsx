@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, Crosshair, Maximize, Minus, Plus, MapPin, Braces, X } from 'lucide-react'
-import { AGENT, type Scenario, type World } from './world'
+import { AGENT, propFor, type Scenario, type World } from './world'
 import type { Handle } from './scene'
 import './world.css'
 
@@ -9,14 +9,20 @@ const pretty=(key:string)=>key.replaceAll('_',' ')
 function Attributes({world,id,close}:{world:World;id:string;close:()=>void}) {
   const item=world.objects.find(o=>o.id===id)
   const rule=world.rules.find(r=>r.object_id===id)
+  const prop=item && propFor(world,item.kind)
   const node=item??world.agent
   const {x,y}=node.position
   return <aside className="attributes" aria-label="Selected object">
-    <div className="row"><strong>{item?pretty(item.kind):'AIG'}</strong>
+    <div className="row"><strong>{item ? prop?.name??pretty(item.kind) : 'AIG'}</strong>
       <button aria-label="Close object inspection" onClick={close}><X size={15}/></button></div>
     <dl>
       <dt>{item?'ID':'Role'}</dt><dd>{item?.id??world.agent.role}</dd>
       <dt>Cell</dt><dd>{x}, {y} · {world.terrain[y][x]}</dd>
+      {prop && <>
+        <dt>Type</dt><dd>{prop.type}</dd>
+        <dt>Color</dt><dd>{prop.color}</dd>
+        {prop.material!=='unspecified' && <><dt>Material</dt><dd>{prop.material}</dd></>}
+      </>}
       <dt>Elevation</dt><dd>{item?.elevation??world.tiles[world.terrain[y][x]].elevation}</dd>
       <dt>Sprite</dt><dd>{node.sprite}</dd>
       {item && <>
@@ -67,7 +73,7 @@ export function WorldView({scenario,back,inspector}:{scenario:Scenario;back:()=>
       <h1>{plan.name}</h1>
       <p>{plan.objective ? <>◇ {plan.objective.text}</> : 'Open exploration'}</p>
     </div>
-    <div className={'stage setting-'+plan.setting}>
+    <div className={'stage setting-'+(plan.site?.enclosure??plan.setting)}>
       <div className="viewport" ref={host} tabIndex={0} role="region"
         aria-label="Isometric world. Arrow keys pan, plus and minus zoom, Home fits. Use the object list to inspect."/>
       {!loaded && <p role="status">{failure?'World unavailable. Open Specification to inspect the saved data.':'Preparing terrain…'}</p>}
@@ -78,7 +84,7 @@ export function WorldView({scenario,back,inspector}:{scenario:Scenario;back:()=>
           onChange={e=>tools.current?.select(e.target.value||null,true)}>
           <option value="">Inspect ({world.objects.length})</option>
           <option value={AGENT}>AIG · {world.agent.role}</option>
-          {world.objects.map(o=><option key={o.id} value={o.id}>{pretty(o.id)} ({o.position.x}, {o.position.y})</option>)}
+          {world.objects.map(o=><option key={o.id} value={o.id}>{propFor(world,o.kind)?.name??pretty(o.id)} ({o.position.x}, {o.position.y})</option>)}
         </select>
       </div>
       {selection && <Attributes world={world} id={selection} close={()=>tools.current?.select(null)}/>}
@@ -92,6 +98,9 @@ export function WorldView({scenario,back,inspector}:{scenario:Scenario;back:()=>
       </div>
     </div>
     {!!missing.length && <p role="alert">Missing artwork · {missing.join(', ')} · pink placeholders shown</p>}
+    {world.version===2 && <p className="mt-3 text-xs text-zinc-400">
+      Static scene · Named props share artwork by type. You can inspect objects. Doors, actions and movement are not simulated.
+    </p>}
     <div className="row world-foot">
       <span>{Object.entries(plan.resources).map(([name,n])=><span key={name}>{name} <b>{n}</b></span>)}</span>
       <span>Drag to pan · Scroll to zoom · Select to inspect</span>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, Check, ChevronRight, History, Layers, LoaderCircle, X } from 'lucide-react'
 import { get, readEvents } from './api'
 import { WorldView } from './sandbox/WorldView'
-import type { Scenario, Point } from './sandbox/world'
+import { propFor, type Scenario, type Point } from './sandbox/world'
 import './scenarios.css'
 
 type Saved = { id: number; name: string; setting: string; created_at: string }
@@ -34,7 +34,7 @@ function Inspector({scenario, close}: {scenario: Scenario; close: () => void}) {
       {world.objects.map((item,i)=>{
         const rule=world.rules[i]
         return <div key={item.id} className="rule">
-          {item.id} {coordinates(item.position)}{item.hazard && ' · hazard'}
+          {propFor(world,item.kind)?.name??item.id} {coordinates(item.position)}{item.hazard && ' · hazard'}
           <p>{rule.interaction} → {rule.consequence.replaceAll('_',' ')}
             {rule.resource && ' '+rule.amount+' '+rule.resource}</p>
         </div>
@@ -116,7 +116,8 @@ export function Scenarios({active}: {active:boolean}) {
   return <section className="scenario" aria-label="Sandbox">
     <div className="composer">
       <h1>Scenario generator</h1>
-      <p id="settings-hint">Forests, islands, open space, spacecraft interiors, laboratories and rooms.</p>
+      <p id="settings-hint">Describe an indoor or outdoor place, a natural setting or a space scene. Wandering needs no goal.</p>
+      <p>Static preview only. You can inspect props, but doors, movement and actions are not simulated.</p>
       <form onSubmit={e=>{ e.preventDefault(); void generate() }}>
         <textarea aria-label="Environment description" aria-describedby="settings-hint" maxLength={1600}
           placeholder="Describe the setting, your role and an optional objective…"

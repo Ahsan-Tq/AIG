@@ -1,14 +1,19 @@
-// Version 1 is authored and validated in backend/scenarios.py.
+// Both versions are authored and validated in backend/scenarios.py.
+export type Prop = {
+  name: string; type: string; count: number; color: string; material: string; interaction: string
+}
 export type Point = {x: number; y: number}
 export type Item = {
   id: string; kind: string; position: Point; sprite: string; elevation: number; height: number
   animation: string; blocks: boolean; hazard: boolean
 }
 export type World = {
-  version: 1; seed: number; family: string; effect: string
+  version: 1 | 2; seed: number; family: string; effect: string
   projection: 'isometric'; depth_order: 'x+y,elevation,id'
   plan: {
     name: string; setting: string; width: number; height: number; layout: string
+    site?: {enclosure:'indoor'|'outdoor'; surface:string}
+    objects: Record<string,number|Prop>
     condition: string; role: string; resources: Record<string, number>
     objective: {text: string; action: string; target: string} | null
   }
@@ -20,6 +25,11 @@ export type World = {
   objective_target_id: string | null
 }
 export type Scenario = { id: number; prompt: string; world: World }
+
+export function propFor(world:World,kind:string) {
+  const spec=world.plan.objects[kind]
+  return typeof spec==='object' ? spec : undefined
+}
 
 export const TILE = 64
 export const AGENT = '@agent'
@@ -36,7 +46,8 @@ export function arrange(world: World) {
   const actors = [{...agent,id:AGENT,elevation:0,animation:'static'},...world.objects].map(item=>{
     const {x,y}=item.position
     const elevation=tiles[terrain[y][x]].elevation+item.elevation
-    return {...item, elevation, at:project(item.position,elevation), row:x+y}
+    const color='kind' in item ? propFor(world,item.kind)?.color : undefined
+    return {...item, color, elevation, at:project(item.position,elevation), row:x+y}
   }).sort((a,b)=>a.row-b.row || a.elevation-b.elevation || (a.id<b.id ? -1 : a.id>b.id ? 1 : 0))
 
   // Include the outer cliff, the tallest sprite and the objective pointer in the fit.

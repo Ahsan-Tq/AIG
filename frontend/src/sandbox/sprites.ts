@@ -35,6 +35,13 @@ function pilot(p:Pen, coat:string, helmet=false) {
 }
 
 const characters:Record<string,Paint>={
+  'agent.resident':p=>{
+    pilot(p,'#527ed0')
+    p.oval('#533c34',0,-31,10,5)
+    p.box('#282538',-10,-29,20,3)
+    p.box('#f6ca95',-4,-27,12,2)
+    p.box('#e7efff',-3,-18,7,3)
+  },
   'agent.explorer':p=>pilot(p,'#e65f32'),
   'agent.scientist':p=>pilot(p,'#e5f3e9'),
   'agent.astronaut':p=>pilot(p,snow,true),
@@ -182,11 +189,74 @@ const equipment:Record<string,Paint>={
 }
 
 export const sprites:Record<string,Paint>={...characters,...vegetation,...natural,...structures,...astronomy,...equipment}
-export function sprite(asset:string,variant:number) {
+const finishes: Record<string,string[]>={
+  neutral:alloy, brown:wood, red:['#ef9380','#d55648','#8f3c3a'],
+  blue:['#a7d2eb','#508ab9','#32638d'], green:['#accf98','#579477','#365e58'],
+  yellow:['#ffe69d','#e6b24f','#a97631'], white:['#ffffed','#e1e5da','#93a3a8'],
+  black:['#798390','#485260','#222937'],
+}
+
+type PropPaint=(p:Pen,finish:string[])=>void
+export const props:Record<string,PropPaint>={
+  'prop.storage':(p,c)=>{
+    crate(p,0,1,14,32,c)
+    for(const y of [-32,-29,-10,-7]) p.line('#122438aa',-11,y,-4,y+3)
+    p.box(ink,-5,-21,3,6);p.box(snow,-4,-20,2,3)
+    p.box(snow,-11,-25,5,2)
+  },
+  'prop.doorway':(p,c)=>{
+    crate(p,0,0,16,35,c)
+    p.poly('#1a26354d',-14,-39,-2,-33,-2,-4,-14,-10)
+    p.poly('#97d7df',-12,-36,-4,-32,-4,-23,-12,-27)
+    p.line(snow,-11,-34,-7,-29)
+    p.box(gold,-6,-17,3,3);p.box(snow,3,-32,8,4)
+    p.box(ink,5,-31,5,2)
+  },
+  'prop.table':(p,c)=>{
+    for(const x of [-14,-2,11]) p.box(ink,x,-16,3,15-Math.abs(x)/2)
+    crate(p,0,-10,17,4,c)
+  },
+  'prop.seat':(p,c)=>{
+    p.box(ink,-12,-12,3,9);p.box(ink,0,-10,3,11);p.box(ink,11,-12,3,9)
+    crate(p,0,-7,14,4,c)
+    p.poly(c[1],-14,-30,0,-23,0,-11,-14,-18)
+    p.line(c[0],-14,-30,0,-23,2)
+  },
+  'prop.sign':(p,c)=>{
+    p.box(ink,-2,-29,4,29);p.box(c[1],-13,-32,27,15);p.box(c[0],-12,-31,25,12)
+    p.box(ink,-9,-28,17,2);p.box(ink,-9,-24,10,2)
+  },
+  'prop.plant':(p,c)=>{
+    crate(p,0,0,9,8,c)
+    for(const x of [-8,8,0]) {
+      p.oval('#267253',x,x?-18:-25,6,8);p.oval('#7eaf58',x-2,x?-20:-27,4,5)
+    }
+  },
+  'prop.structure':(p,c)=>{
+    crate(p,0,0,23,24,c)
+    crate(p,0,-24,25,4,['#dbc6a1','#a46f53','#724431'])
+    for(const x of [-17,-8,5,14]) p.box('#294967',x,-23,6,9)
+    p.box('#574234',1,-15,8,13);p.box(snow,2,-11,2,2)
+  },
+  'prop.vehicle':(p,c)=>{
+    crate(p,0,-3,21,10,c)
+    crate(p,0,-19,13,8,c)
+    p.line('#24475b',-12,-31,-2,-26,5);p.line('#274052',2,-26,10,-30,5)
+    for(const x of [-15,-4,13]) p.oval(ink,x,-4-Math.floor(Math.abs(x)/2),4,5)
+    p.box(gold,3,-13,6,3);p.box(gold,14,-18,5,3)
+  },
+  'prop.prop':(p,c)=>{
+    crate(p,0,0,11,11,c)
+    p.line(snow,-9,-17,0,-12,2);p.box(ink,-7,-10,4,3)
+  },
+}
+
+export function sprite(asset:string,variant:number,color='neutral') {
   const ctx=surface(80,80)
   ctx.translate(40,70)
   const p=pen(ctx)
-  if(Object.hasOwn(sprites,asset)) sprites[asset](p,variant)
+  if(Object.hasOwn(props,asset)) props[asset](p,finishes[color]??alloy)
+  else if(Object.hasOwn(sprites,asset)) sprites[asset](p,variant)
   else {
     crate(p,0,0,14,18,['#ffaaee','#cc4499','#782756'])
     p.box(snow,-8,-20,3,8);p.box(snow,-8,-10,3,3)
