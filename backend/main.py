@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 from dotenv import dotenv_values
-from fastapi import FastAPI, HTTPException, Path as PathParam, Query
+from fastapi import Request, FastAPI, HTTPException, Path as PathParam, Query
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -80,12 +80,29 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
 
+    pending = set()
+
     @app.post("/api/scenarios")
-    def generate_scenario(body: scenarios.Request):
-        if "LLM_API_KEY" in missing and not scenarios.intent.local_landscape(body.prompt):
+    async def generate_scenario(body: scenarios.Request, request: Request):
+        key = " ".join(body.prompt.casefold().split())
+        if key in pending:
+            raise HTTPException(409, "This environment is already being generated. Check Saved scenarios.")
+        match = scenarios.cached(store, body.prompt)
+        if body.vary and not match:
+            raise HTTPException(409, "Open a current saved plan before varying it.")
+        if not match and "LLM_API_KEY" in missing and not scenarios.intent.local_landscape(body.prompt):
             raise HTTPException(503, "Set LLM_API_KEY in .env and restart the backend to generate scenarios.")
+        async def stream():
+            try:
+                async for item in scenarios.generate(body.prompt, store, model, match=match,
+                                                     vary=body.vary, disconnected=request.is_disconnected):
+                    yield item
+            finally:
+                pending.discard(key)
+
+        pending.add(key)
         return StreamingResponse(
-            scenarios.generate(body.prompt, store, model),
+            stream(),
             media_type="application/x-ndjson",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )

@@ -1,5 +1,11 @@
 # AIG decisions
 
+## Shared Groq quota and scenario reuse
+
+One ChatCompletions instance owns a lock and a monotonic cooldown. Check remaining tokens against an approximate input length plus 256 tokens before sending. Use the longest relevant reset and retry delay. With no usable timing, suppress immediate requests for 60 seconds or 24 hours for explicit daily exhaustion. Never loop on 429. Sandbox may wait once, independently of the existing invalid-plan correction. Cancellation aborts the stream. No credentials, response bodies or quota state are stored in SQLite.
+
+Reuse the existing scenarios table. A matching version 3 snapshot must pass Scenario validation before reuse. Local variation preserves the plan, reruns the builder with a new seed and commits only a validated result. Concurrent prompt matching folds whitespace and case. Persistent cache hits require exact trimmed text to preserve name and objective details.
+
 ## Phase 3.2 refinement · Validate features against saved geometry
 
 A surface and an aisle could previously satisfy a mountain description with a flat scene. Version 3 separates the proposed scene from its constructed geometry. The configured Groq model describes required and optional features, object keys, placement, relations and equipment. Local English cues restore familiar omissions and reject some incompatible proposals. Unknown vocabulary, failed geometry or missing mandatory objects enter the existing single correction path. The system cannot independently recover every unfamiliar noun or interpret every negation.

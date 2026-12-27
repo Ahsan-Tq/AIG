@@ -1,5 +1,9 @@
 # AI assistance and evaluation
 
+## Groq quota handling
+
+Codex added the shared quota manager, cancellation, cache lookup and local variations. The scenario instructions shrank from 6,878 to 6,196 characters. Groq GPT-OSS scenario requests use low reasoning effort and a 2,048 completion-token cap (previously 3,000). Research settings are unchanged. Mocked responses validate payloads, geometry, cooldowns and concurrency. Browser checks used a temporary library. No live provider calls measured token savings, truncation rates or model accuracy.
+
 ## Local downhill scenes
 
 Codex added a limited English grammar for downhill river scenes with vegetation or a bridge. These bypass Groq and use the same validator. Other prompts still depend on provider availability.

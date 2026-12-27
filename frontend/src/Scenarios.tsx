@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, ChevronRight, History, Layers, LoaderCircle, X } from 'lucide-react'
 import { get, readEvents } from './api'
 import { WorldView } from './sandbox/WorldView'
@@ -54,6 +54,8 @@ function Inspector({scenario, close}: {scenario: Scenario; close: () => void}) {
 }
 
 export function Scenarios({active}: {active:boolean}) {
+  const controller=useRef<AbortController|null>(null)
+  const [reusable,setReusable]=useState(false)
   const [prompt,setPrompt] = useState('')
   const [current,setCurrent] = useState<Scenario>()
   const [library,setLibrary] = useState<Saved[]>()
@@ -72,8 +74,10 @@ export function Scenarios({active}: {active:boolean}) {
     return ()=>{ live=false }
   },[active,revision])
 
-  async function generate() {
-    if (busy || !prompt.trim()) return
+  async function generate(vary=false) {
+    if (busy || controller.current || !prompt.trim()) return
+    const abort=new AbortController()
+    controller.current=abort
     setBusy(true)
     setCurrent(undefined)
     setError('')
@@ -81,7 +85,7 @@ export function Scenarios({active}: {active:boolean}) {
     try {
       const response=await fetch('/api/scenarios', {
         method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({prompt:prompt.trim()}),
+        body:JSON.stringify({prompt:prompt.trim(),vary}), signal:abort.signal,
       })
       if (!response.ok || !response.body) {
         const problem=await response.json().catch(()=>null)
@@ -92,14 +96,16 @@ export function Scenarios({active}: {active:boolean}) {
         if (event.stage==='error') { setError(event.message); return }
         setLatest(event)
         if (event.stage==='complete' && event.scenario) {
+          setReusable(event.scenario.world.version===3)
           setCurrent(event.scenario)
           refresh(n=>n+1)
         }
       })
     } catch {
+      if (abort.signal.aborted) { setLatest(undefined); return }
       setError('Generation interrupted. Check saved scenarios before retrying.')
       refresh(n=>n+1)
-    } finally { setBusy(false) }
+    } finally { controller.current=null; setBusy(false) }
   }
 
   async function open(id:number) {
@@ -109,6 +115,7 @@ export function Scenarios({active}: {active:boolean}) {
     setLatest(undefined)
     try {
       const saved=await get<Scenario>('scenarios/'+id)
+      setReusable(saved.world.version===3)
       setPrompt(saved.prompt)
       setCurrent(saved)
     } catch { setError('Unable to open that specification. Check the server and saved data.') }
@@ -128,6 +135,7 @@ export function Scenarios({active}: {active:boolean}) {
         <textarea aria-label="Environment description" aria-describedby="settings-hint" maxLength={1600}
           placeholder="Describe the setting, your role and an optional objective…"
           value={prompt} disabled={busy} onChange={e=>{
+            setReusable(false)
             setPrompt(e.target.value)
             setCurrent(undefined)
             setLatest(undefined)
@@ -136,12 +144,14 @@ export function Scenarios({active}: {active:boolean}) {
         <div className="row">
           <span>{prompt.length} / 1600</span>
           <button type="submit" className="primary" disabled={busy || !prompt.trim()}>
-            Generate Environment <ArrowRight size={16}/>
+            {reusable?'Reopen saved':'Generate Environment'} <ArrowRight size={16}/>
           </button>
         </div>
+        {reusable && <button disabled={busy} type="button" className="back" onClick={()=>void generate(true)}>Vary layout locally</button>}
       </form>
       <div className="generation" role="status">
         {busy && <><LoaderCircle size={15} className="animate-spin"/>{latest?.message ?? 'Connecting to AIG…'}</>}
+        {busy && latest?.stage==='waiting' && <button className="back" onClick={()=>controller.current?.abort()}>Cancel</button>}
         {!busy && !error && latest?.stage==='complete' && <><Check size={15}/>{latest.message}</>}
       </div>
       {error && <p className="warning" role="alert">{error}</p>}

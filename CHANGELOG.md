@@ -2,6 +2,12 @@
 
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
+## Free-tier quota handling
+
+- Shared model cooldowns across Research and Sandbox, rejected concurrent duplicate prompts and added a cancellable countdown for short waits.
+- Reduced the scenario completion budget and shortened instructions. Reuse validated version 3 snapshots and vary their layouts offline.
+- Added mocked tests for recovery, daily exhaustion, missing headers, cancellation, duplicate submissions and cache persistence.
+
 ## Phase 3.2 refinement · Terrain and spatial constraints
 
 - Added version 3 scenario snapshots with explicit requirements, equipment, elevation, water and route geometry, room bounds and checked object placement. Preserved version 1 and 2 readers.

@@ -34,7 +34,13 @@ The progress line reports backend events. A successful save opens a Phaser view 
 
 This view shows initial conditions. AIG stays at its spawn and interactions have no gameplay effect. Pink placeholders identify missing artwork. When updating, install dependencies with `npm.cmd ci --prefix frontend`, build again, restart the backend and reload the page. Version 1 and 2 saves retain their original layouts. Submit their descriptions again to create separate version 3 scenes with terrain and equipment.
 
-For other descriptions, generation sends up to 1,600 characters to the configured language model (Groq GPT-OSS 120B by default). It requires only `LLM_API_KEY` and may use one extra call to correct an invalid plan. Keep sensitive information out of prompts. SQLite stores the description and validated specification locally, separate from research memory. **Saved scenarios** reopens the original version offline. Generating again may produce a different plan and creates a new record on success.
+For other descriptions, generation sends up to 1,600 characters to the configured language model (Groq GPT-OSS 120B by default). It requires only `LLM_API_KEY` and may use one extra call to correct an invalid plan. Keep sensitive information out of prompts. SQLite stores the description and validated specification locally, separate from research memory. **Saved scenarios** reopens the original version offline. Resubmitting an identical trimmed prompt reopens its latest valid version 3 snapshot. Open a saved version 3 scene and go back to **Scenario generator** for **Vary layout locally**. This regenerates geometry with a fresh seed, validates it and saves a separate record. Fixed layouts may look similar. Legacy worlds remain accessible by ID.
+
+### Free-tier limits
+
+Research, graph extraction and Sandbox share a serialized model adapter per backend process. It tracks remaining requests and tokens, reset durations and Retry-After. Short known cooldowns (up to 60 seconds) allow one cancellable Sandbox wait. Cancel keeps the description. Daily exhaustion, unknown timing and longer waits return an error without an automatic retry. Research reports the cooldown immediately. A simultaneous duplicate receives HTTP 409. The cache and local variations work without a key.
+
+Reset estimates depend on provider headers. Restarting clears in-memory cooldowns. AIG cannot increase your free allowance or verify the account billing tier. Use a free account. No fallback provider is configured.
 
 ## How a question is answered
 
@@ -141,7 +147,7 @@ Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpo
 
 Use Node 24 for the frontend tests below. For optional local diagnostics, build the frontend and run `node frontend/check-rendering.mjs`. Open [the fallback check](http://127.0.0.1:8010/no-webgl.html) and select Knowledge. Expect the 2D map. Open [the timing check](http://127.0.0.1:8010/frame-check.html), select Knowledge and click a domain. The footer measures intervals between render submissions during movement. Rebuild to remove the diagnostic pages before distributing the app.
 
-For the Phase 3.2 refinement, **240 backend tests and 32 frontend tests passed, 0 failed**. The production build succeeded with a size warning for the lazy Phaser chunk. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
+For the quota update, **251 backend tests and 32 frontend tests passed, 0 failed**. The production build succeeded with a size warning for the lazy Phaser chunk. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
@@ -191,7 +197,7 @@ The first command runs the isolated graph regression cases. The second reads the
 
 ## API
 
-- POST /api/scenarios accepts `{"prompt":"Explore a forest as a botanist."}`. Empty or oversized descriptions return 422 and a missing model key returns 503. Read newline-delimited JSON through `error` or `complete`. Only the latter includes a committed `scenario` with id, prompt and world.
+- POST /api/scenarios accepts `{"prompt":"Explore a forest as a botanist."}`. Empty or oversized descriptions return 422 and a missing model key returns 503 for uncached model-dependent prompts. Add `"vary":true` to rebuild a cached version 3 plan locally. Read newline-delimited JSON through `error` or `complete`. Only the latter includes a committed `scenario` with id, prompt and world.
 - GET /api/scenarios lists saved summaries newest first. GET /api/scenarios/{id} revalidates the saved specification, returning 404 for a missing record or 422 for invalid data.
 
 - GET /api/graph/hierarchy returns the eight nested roots with direct and descendant concept IDs and organizational relation type `belongs_to`.

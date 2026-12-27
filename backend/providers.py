@@ -8,11 +8,8 @@ from urllib.parse import urlsplit
 import httpx
 
 from .graph import EXTRACTION
+from .quota import Quota, ResearchError
 from .store import Source
-
-
-class ResearchError(Exception):
-    """A safe, user-facing failure."""
 
 
 class SearchProvider(Protocol):
@@ -39,12 +36,14 @@ class LanguageModel(Protocol):
     async def scenario(self, instructions: str, prompt: str, feedback: str | None) -> str: ...
 
 
-async def post(url, key, body, label):
+async def post(url, key, body, label, *, quota=None):
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=10)) as client:
             response = await client.post(
                 url, headers={"Authorization": f"Bearer {key}"}, json=body
             )
+            if quota is not None:
+                quota.observe(response)
             response.raise_for_status()
             return response.json()
     except httpx.HTTPStatusError as exc:
@@ -118,6 +117,7 @@ attach an arbitrary source. If no supported answer remains, return only INSUFFIC
 
 class ChatCompletions:
     def __init__(self, base: str, key: str, model: str):
+        self.quota = Quota()
         self.url, self.key, self.model = base.rstrip("/") + "/chat/completions", key, model
 
     async def explain(self, question, sources, *, draft=None):
@@ -153,17 +153,24 @@ class ChatCompletions:
         if feedback:
             payload["correction"] = feedback
             instructions += "\nRegenerate the complete JSON using the original description and correction."
-        return await self._complete(instructions, payload, max_completion_tokens=3000)
+        options = {"max_completion_tokens": 2048}
+        if self.model.startswith("openai/gpt-oss-") and urlsplit(self.url).hostname == "api.groq.com":
+            options["reasoning_effort"] = "low"
+        return await self._complete(instructions, payload, **options)
 
     async def _complete(self, instructions, payload, **options):
-        data = await post(self.url, self.key, {
+        body = {
             "model": self.model,
             **options,
             "messages": [
                 {"role": "system", "content": instructions},
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
             ],
-        }, "Language model")
+        }
+        async with self.quota.lock:
+            # Estimate the prompt conservatively and reserve space for a short reply.
+            self.quota.check((len(instructions) + len(body["messages"][1]["content"])) // 4 + 256)
+            data = await post(self.url, self.key, body, "Language model", quota=self.quota)
         try:
             choice = data["choices"][0]
             answer = choice["message"]["content"]

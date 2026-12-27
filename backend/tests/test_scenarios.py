@@ -76,7 +76,8 @@ def test_generate_reopen_and_replay(tmp_path, prompt, raw, family):
     assert reopened.get("/api/scenarios").json()[0]["name"] == world.plan.name
     assert reopened.get("/api/scenarios/1").json() == saved
     assert reopened.get("/api/scenarios/999").status_code == 404
-    assert reopened.post("/api/scenarios", json={"prompt": prompt}).status_code == 503
+    assert generate(reopened, prompt)[-1]["scenario"] == saved
+    assert reopened.post("/api/scenarios", json={"prompt": prompt+" New scene."}).status_code == 503
     assert not never.called and reopened.get("/api/knowledge").json()["count"] == 0
     assert reopened.get("/api/graph").json()["nodes"] == []
 
@@ -183,4 +184,5 @@ def test_real_adapter_payload_with_mock_transport(tmp_path, monkeypatch):
     url, _, body, _ = post.await_args.args
     assert url.endswith("/chat/completions") and body["model"] == "openai/gpt-oss-120b"
     assert json.loads(body["messages"][1]["content"])["description"] == SPACE
-    assert body["max_completion_tokens"] == 3000
+    assert body["max_completion_tokens"] == 2048
+    assert body["reasoning_effort"] == "low"

@@ -344,6 +344,11 @@ class Store:
             return [dict(row) for row in db.execute(
                 "SELECT id, name, setting, created_at FROM scenarios ORDER BY id DESC")]
 
+    def cached_scenario(self, prompt):
+        with closing(self.connect()) as db:
+            return db.execute("SELECT id, prompt, specification FROM scenarios "
+                              "WHERE prompt=? ORDER BY id DESC LIMIT 1", (prompt,)).fetchone()
+
     def scenario(self, scenario_id):
         with closing(self.connect()) as db:
             return db.execute("SELECT id, prompt, specification FROM scenarios WHERE id=?",
