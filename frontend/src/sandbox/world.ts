@@ -1,0 +1,63 @@
+// Version 1 is authored and validated in backend/scenarios.py.
+export type Point = {x: number; y: number}
+export type Item = {
+  id: string; kind: string; position: Point; sprite: string; elevation: number; height: number
+  animation: string; blocks: boolean; hazard: boolean
+}
+export type World = {
+  version: 1; seed: number; family: string; effect: string
+  projection: 'isometric'; depth_order: 'x+y,elevation,id'
+  plan: {
+    name: string; setting: string; width: number; height: number; layout: string
+    condition: string; role: string; resources: Record<string, number>
+    objective: {text: string; action: string; target: string} | null
+  }
+  agent: {position: Point; role: string; sprite: string}
+  terrain: string[][]
+  tiles: Record<string, {asset: string; passable: boolean; elevation: number}>
+  objects: Item[]
+  rules: {object_id: string; interaction: string; consequence: string; resource: string | null; amount: number}[]
+  objective_target_id: string | null
+}
+export type Scenario = { id: number; prompt: string; world: World }
+
+export const TILE = 64
+export const AGENT = '@agent'
+export function project({x,y}: Point, elevation = 0) {
+  return {x:(x-y)*TILE/2, y:(x+y-elevation)*TILE/4}
+}
+
+export function arrange(world: World) {
+  const {agent, terrain, tiles} = world
+  const cells = terrain.flatMap((row,y)=>row.map((kind,x)=>{
+    const tile = tiles[kind]
+    return {x, y, kind, ...tile, at:project({x,y},tile.elevation)}
+  })).sort((a,b)=>a.x+a.y-b.x-b.y)
+  const actors = [{...agent,id:AGENT,elevation:0,animation:'static'},...world.objects].map(item=>{
+    const {x,y}=item.position
+    const elevation=tiles[terrain[y][x]].elevation+item.elevation
+    return {...item, elevation, at:project(item.position,elevation), row:x+y}
+  }).sort((a,b)=>a.row-b.row || a.elevation-b.elevation || (a.id<b.id ? -1 : a.id>b.id ? 1 : 0))
+
+  // Include the outer cliff, the tallest sprite and the objective pointer in the fit.
+  const left=Math.min(...cells.map(c=>c.at.x))-TILE/2
+  const right=Math.max(...cells.map(c=>c.at.x))+TILE/2
+  const top=Math.min(...cells.map(c=>c.at.y-48),...actors.map(a=>a.at.y-82))
+  const bottom=Math.max(...cells.map(c=>c.at.y))+40
+  return {cells,actors,bounds:{left,top,width:right-left,height:bottom-top}}
+}
+
+export type Layout = ReturnType<typeof arrange>
+export type View = Point & {zoom:number}
+
+export function fit(bounds:Layout['bounds'], width:number, height:number): View {
+  return {x:bounds.left+bounds.width/2, y:bounds.top+bounds.height/2,
+    zoom: Math.min((width-24)/bounds.width,(height-26)/bounds.height,2.5)}
+}
+
+// Offset is measured from the viewport center. Keep its world point fixed.
+export function zoomAt(view: View, factor:number, offset:Point, base:number): View {
+  const zoom=Math.max(base*.6,Math.min(Math.max(4,base*3),view.zoom*factor))
+  const shift=1/view.zoom-1/zoom
+  return {x:view.x+offset.x*shift, y:view.y+offset.y*shift, zoom}
+}
