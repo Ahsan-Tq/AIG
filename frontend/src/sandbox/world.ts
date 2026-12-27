@@ -9,6 +9,7 @@ export type Item = {
 }
 export type Features = {
   required:string[]; optional:string[]; relations:string[]; required_objects:string[]
+  pine?:boolean
   placement:Record<string,string>; equipment:string[]; bridge_material:'wood'|'stone'
 }
 export type World = {

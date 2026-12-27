@@ -171,3 +171,14 @@ def test_unlisted_mechanic_fails_without_echoing_model_data(tmp_path):
     assert call.await_count == 2 and "Unsupported feature" in result[-1]["message"]
     assert "private_model_output" not in str(result)
     assert api.get("/api/scenarios").json()==[]
+
+def test_downhill_crossing_without_provider(tmp_path):
+    api, call = client(tmp_path/"local.db", missing=["LLM_API_KEY"])
+    event = generate(api, "You are a gardener walking down a mountain through which a winding river flows. There are pine trees, flowers and a small wooden bridge connecting both sides of the river.")[-1]
+    assert event["stage"] == "complete", event["message"]
+    call.assert_not_awaited()
+    w = Scenario.model_validate(event["scenario"]["world"])
+    assert {"descent","crossing"} <= set(w.plan.features.relations)
+    assert {"wood_bridge","river","trail","snow"} <= w.tiles.keys()
+    assert w.plan.counts() == {"tree":16,"flowers":12}
+    assert api.get("/api/scenarios/1").json() == event["scenario"]

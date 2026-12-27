@@ -68,8 +68,8 @@ def configure(plan):
         need(len(active & RELIEF) <= 1 and len(active & {"lake", "coast", "river"}) <= 1
              and len(active & {"road", "trail"}) <= 1,
              "Choose one landform, one water body and one route.")
-        need(not ("descent" in f.relations and (not active & RELIEF or "bridge" in active)),
-             "A descending route needs a relief and cannot also span a bridge.")
+        need(not ("descent" in f.relations and not active & RELIEF),
+             "A descending route needs a relief.")
         need("through_relief" not in f.relations or ("river" in active and active & RELIEF),
              "Flow through terrain needs a river and a landform.")
         need("bridge" not in active or "crossing" in f.relations, "A bridge requires a river crossing.")
@@ -114,7 +114,14 @@ def landscape(plan, rng):
         for y in range(1, h):
             line(geo.river, channel[y], y)
     if active & {"trail", "road"}:
-        if bridge:
+        if bridge and "descent" in plan.features.relations:
+            # Approach from high ground, cross on the contour, then descend the far bank.
+            for y in range(2, mid+1):
+                line(geo.route, w//2-4, y)
+            line(geo.route, w//2+4, mid)
+            for y in range(mid+1, h-2):
+                line(geo.route, w//2+4, y)
+        elif bridge:
             for x in range(2, w-2):
                 offset = 0 if abs(x-w//2) <= 3 else round(1.6*sin(phase+x*.63))
                 line(geo.route, x, mid+offset)
@@ -187,12 +194,14 @@ def landscape(plan, rng):
     previous = None
     for x, y in geo.route:
         need(grid[y][x] not in {"water", "sea", "outside", "lake"}, "Route intersects a boundary.")
-        crossing = bridge and abs(x-w//2) <= 1
+        crossing = bridge and y == mid and abs(x-w//2) <= 1
         need(grid[y][x] != "river" or crossing, "A water crossing needs a bridge.")
         grid[y][x] = plan.features.bridge_material+"_bridge" if crossing else (
             "road" if "road" in active else "trail")
         if "descent" in plan.features.relations:
-            geo.heights[y][x] = round((1-y/(h-1))*(16 if "mountain" in active else 6))
+            # At a crossing the path and water share the stored cell height.
+            rise = (11 if "mountain" in active else 4) if bridge else (16 if "mountain" in active else 6)
+            geo.heights[y][x] = round((1-y/(h-1))*rise)
         if previous is not None and not crossing:
             geo.heights[y][x] = min(previous+2, max(previous-2, geo.heights[y][x]))
         previous = geo.heights[y][x]

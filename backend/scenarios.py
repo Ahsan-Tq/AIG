@@ -443,13 +443,14 @@ async def generate(prompt, store, model):
 
     seed = crc32(prompt.encode("utf-8"))
     try:
+        local = intent.local_landscape(prompt)
         feedback = None
         for attempt in range(2):
             if attempt:
                 yield event("correcting", "Requesting one correction to the plan")
             else:
-                yield event("interpreting", "Interpreting the description")
-            raw = await model.scenario(INSTRUCTIONS, prompt, feedback)
+                yield event("interpreting", "Parsing terrain locally" if local else "Interpreting the description")
+            raw = json.dumps(local) if local else await model.scenario(INSTRUCTIONS, prompt, feedback)
             try:
                 yield event("checking", "Checking the plan against available components")
                 plan = interpret(raw, prompt)
@@ -457,6 +458,8 @@ async def generate(prompt, store, model):
                 world = await run_in_threadpool(construct, plan, seed)
                 break
             except (ValueError, RecursionError) as exc:
+                if local:
+                    raise ResearchError("Local landscape could not be validated. Try fewer features.") from None
                 if isinstance(exc, ValidationError):
                     cause = exc.errors(include_input=False)[0].get("ctx", {}).get("error")
                     if isinstance(cause, FeatureError):
@@ -484,7 +487,7 @@ async def generate(prompt, store, model):
                     feedback = "Copy setting from the prompt and include site for ordinary places. Check JSON, objects and objective."
         yield event("saving", "Saving validated specification")
         saved = await run_in_threadpool(store.save_scenario, prompt, world)
-        yield event("complete", "Environment saved", scenario=saved)
+        yield event("complete", "Environment saved locally" if local else "Environment saved", scenario=saved)
     except ResearchError as exc:
         yield event("error", str(exc))
     except sqlite3.Error:

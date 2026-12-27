@@ -59,6 +59,24 @@ const characters:Record<string,Paint>={
 }
 
 const vegetation:Record<string,Paint>={
+  'object.pine':({box,poly},variant)=>{
+    box('#643a28',-4,-24,8,26);box('#bb8556',-3,-16,3,16)
+    for(let i=0;i<3;i++){
+      const y=-10-i*13,r=21-i*4+variant
+      poly('#133c36',-r,y,0,y-30,r,y,0,y+5)
+      poly('#28654b',-r,y-2,0,y-32,r-3,y-3,0,y+1)
+      poly('#58904f',-r,y-2,0,y-32,-4,y-9)
+      poly('#9cb966',-10,y-19,0,y-32,-5,y-18)
+    }
+  },
+  'object.flowers':({box})=>{
+    for(let i=0;i<9;i++){
+      const x=i*4-16,y=-5-(i*7)%12
+      box('#377038',x,y,2,-y)
+      box(i%2?'#fff6cd':'#ffa149',x-2,y-2,6,5)
+      box('#c15228',x,y,2,2)
+    }
+  },
   'object.tree':({box,line,oval},variant)=>{
     const rand=random(variant+409)
     box('#583a2b',-5,-35,10,37);box('#975432',-4,-30,5,30)

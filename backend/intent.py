@@ -20,6 +20,7 @@ class Features(BaseModel):
     placement: dict[str, Literal["by_water", "by_route", "in_room", "in_corridor"]] = Field(
         default_factory=dict, max_length=12)
     equipment: list[Equipment] = Field(default_factory=list, max_length=10)
+    pine: bool = Field(default=False, exclude_if=lambda value: not value)
     bridge_material: Literal["wood", "stone"] = "wood"
 
     @property
@@ -156,6 +157,8 @@ def extract(plan, prompt):
         relations.add("crossing")
     if "rooms" in req:
         relations.add("corridor_access")
+    if words("hiking down", prompt):
+        relations.add("descent")
     if "descent" in relations and "road" not in req:
         req.add("trail")
     if "crossing" in relations:
@@ -188,6 +191,33 @@ def extract(plan, prompt):
     for group in ({"mountain", "hill", "valley"}, {"river", "lake", "coast"}, {"trail", "road"}):
         if group & req:
             optional -= group
-    return Features(required=sorted(req), optional=sorted(optional),
+    return Features(pine=bool(words("pine|pines", prompt)), required=sorted(req), optional=sorted(optional),
                     required_objects=sorted(must), placement=f.placement, equipment=sorted(equipment),
                     relations=sorted(relations), bridge_material=f.bridge_material)
+
+
+def local_landscape(prompt):
+    """Parse a narrow outdoor grammar without spending a model request."""
+    text = " ".join(prompt.lower().split())
+    match = re.fullmatch(
+        r"(?:you are |as )?(?:a |an )?(gardener|student|explorer|scientist|astronaut) "
+        r"(?:walking down|descending|hiking down) (?:a |the )?(mountain|hill|valley) "
+        r"(?:through which |with )?(?:a |the )?(?:winding )?(river|stream)(?: flows)?"
+        r"[., ]+(?:there (?:are|is) |with )?(.+?)[.!]?", text)
+    if not match:
+        return None
+    role, terrain, _, details = match.groups()
+    items = re.split(r", *(?:and )?| and ", details)
+    objects = {}
+    for item in items:
+        if item in {"pine trees", "trees", "pines"}:
+            objects["tree"] = 16
+        elif item in {"flowers", "wildflowers"}:
+            objects["flowers"] = dict(name="Wildflowers", type="plant", count=12, color="yellow")
+        elif not re.fullmatch(r"(?:a )?(?:small )?(?:(?:wooden|stone|wood) )?bridge"
+                              r"(?: connecting both sides of the river| over the river)?", item):
+            return None
+    return dict(name=terrain.title()+" River", setting=terrain, role=role, width=19, height=19,
+                site=dict(enclosure="outdoor", surface="grass"), condition="clear",
+                layout="clustered", resources=dict(health=100), objective=None, objects=objects,
+                features=dict(required_objects=list(objects)))

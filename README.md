@@ -12,7 +12,7 @@ Open **Sandbox**, describe a setting and role in English and choose **Generate E
 
 Try “You are a gardener walking down a mountain through which a river flows.” Open **Specification** to compare required features, optional scenery, equipment and spatial checks with the saved map. For a crossing, try “An explorer crossing a forest using a wooden bridge over a river.”
 
-New version 3 worlds store elevation per cell. The builder can combine one landform (mountain, hill or valley), one water body (river, lake or coast) and one road or trail. A river can cross high ground. Wood and stone bridges require a river and a route. Downhill paths and bridge crossings currently use separate layouts. Islands have their own shoreline. Multiple rivers, shoreline-following roads, tunnels and waterfalls are outside this vocabulary. Some constrained or crowded layouts can fail validation. The server requests at most one correction before rejecting an invalid plan.
+New version 3 worlds store elevation per cell. The builder can combine one landform (mountain, hill or valley), one water body (river, lake or coast) and one road or trail. A river can cross high ground. Wood and stone bridges require a river and a route. Downhill paths can cross a river on a level bridge. Simple English downhill descriptions with a river and trees, flowers or a bridge can run locally without Groq. Islands have their own shoreline. Multiple rivers, shoreline-following roads, tunnels and waterfalls are outside this vocabulary. Some constrained or crowded layouts can fail validation. The server requests at most one correction before rejecting an invalid plan.
 
 The place name can come directly from the prompt. AIG combines an indoor or outdoor space with surfaces, conditions, a layout and named props. It can also use the six original presets.
 
@@ -34,7 +34,7 @@ The progress line reports backend events. A successful save opens a Phaser view 
 
 This view shows initial conditions. AIG stays at its spawn and interactions have no gameplay effect. Pink placeholders identify missing artwork. When updating, install dependencies with `npm.cmd ci --prefix frontend`, build again, restart the backend and reload the page. Version 1 and 2 saves retain their original layouts. Submit their descriptions again to create separate version 3 scenes with terrain and equipment.
 
-Generation sends up to 1,600 characters to the configured language model (Groq GPT-OSS 120B by default). It requires only `LLM_API_KEY` and may use one extra call to correct an invalid plan. Keep sensitive information out of prompts. SQLite stores the description and validated specification locally, separate from research memory. **Saved scenarios** reopens the original version offline. Generating again may produce a different plan and creates a new record on success.
+For other descriptions, generation sends up to 1,600 characters to the configured language model (Groq GPT-OSS 120B by default). It requires only `LLM_API_KEY` and may use one extra call to correct an invalid plan. Keep sensitive information out of prompts. SQLite stores the description and validated specification locally, separate from research memory. **Saved scenarios** reopens the original version offline. Generating again may produce a different plan and creates a new record on success.
 
 ## How a question is answered
 

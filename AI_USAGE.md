@@ -1,5 +1,9 @@
 # AI assistance and evaluation
 
+## Local downhill scenes
+
+Codex added a limited English grammar for downhill river scenes with vegetation or a bridge. These bypass Groq and use the same validator. Other prompts still depend on provider availability.
+
 ## Phase 3.2 refinement
 
 Codex extended the existing Groq prompt and Pydantic plan, wrote the seeded terrain builder and spatial checks, refined local Phaser graphics and added regression fixtures. Runtime model output stays untrusted. Only Python constructs the geometry. No new model, external image service or visual reference search was used.

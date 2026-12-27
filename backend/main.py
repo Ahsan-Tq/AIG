@@ -82,7 +82,7 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
 
     @app.post("/api/scenarios")
     def generate_scenario(body: scenarios.Request):
-        if "LLM_API_KEY" in missing:
+        if "LLM_API_KEY" in missing and not scenarios.intent.local_landscape(body.prompt):
             raise HTTPException(503, "Set LLM_API_KEY in .env and restart the backend to generate scenarios.")
         return StreamingResponse(
             scenarios.generate(body.prompt, store, model),

@@ -78,9 +78,11 @@ function build(scene:Phaser.Scene,host:HTMLElement,world:World,layout:ReturnType
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches
   const nodes=actors.map((actor,index)=>{
     const variant=actor.sprite==='object.tree'?(world.seed+index)%4:0
-    const texture=actor.sprite+'-'+variant+'-'+(actor.color??'neutral')
+    const art=actor.sprite==='object.tree' && world.plan.features?.pine ? 'object.pine'
+      :actor.sprite==='prop.plant' && actor.id.startsWith('flowers_') ? 'object.flowers' : actor.sprite
+    const texture=art+'-'+variant+'-'+(actor.color??'neutral')
     if(!Object.hasOwn(sprites,actor.sprite) && !Object.hasOwn(props,actor.sprite)) missing.add(actor.sprite)
-    if(!scene.textures.exists(texture)) scene.textures.addCanvas(texture,sprite(actor.sprite,variant,actor.color,actor.id===AGENT ? world.plan.features?.equipment : undefined))
+    if(!scene.textures.exists(texture)) scene.textures.addCanvas(texture,sprite(art,variant,actor.color,actor.id===AGENT ? world.plan.features?.equipment : undefined))
     const {x,y}=actor.at
     if(world.plan.site || world.plan.setting!=='space') scene.add.image(x+3,y,'shade').setDepth(layout.layered ? actor.row*4+1 : 1).setScale(actor.id===AGENT ? .65 : 1)
     const image=scene.add.image(x,y,texture).setOrigin(.5,70/80).setDepth(layout.layered ? actor.row*4+2+index/actors.length : 10+index)
