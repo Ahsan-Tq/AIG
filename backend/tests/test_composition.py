@@ -89,7 +89,7 @@ def test_single_correction_and_no_save_on_unsupported_behavior(tmp_path):
     events = generate(api, "Run an autonomous crowd simulation at a station.")
     assert events[-1]["stage"] == "error" and "static" in events[-1]["message"]
     assert len(api.get("/api/scenarios").json()) == 1
-    assert model.await_count == 3
+    assert model.await_count == 2  # Known live mechanics fail before spending quota.
 
 
 def test_empty_unknown_site_and_long_axis():

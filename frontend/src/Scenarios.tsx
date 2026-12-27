@@ -6,7 +6,7 @@ import { propFor, type Scenario, type Point } from './sandbox/world'
 import './scenarios.css'
 
 type Saved = { id: number; name: string; setting: string; created_at: string }
-type Update = {stage: string; message: string; scenario?: Scenario}
+type Update = {stage: string; message: string; suggestion?:string; scenario?: Scenario}
 
 function coordinates({x,y}: Point) {
   return '(' + x + ', ' + y + ')'
@@ -93,7 +93,7 @@ export function Scenarios({active}: {active:boolean}) {
         return
       }
       await readEvents<Update>(response.body, event=>{
-        if (event.stage==='error') { setError(event.message); return }
+        if (event.stage==='error') { setLatest(event); setError(event.message); return }
         setLatest(event)
         if (event.stage==='complete' && event.scenario) {
           setReusable(event.scenario.world.version===3)
@@ -155,6 +155,13 @@ export function Scenarios({active}: {active:boolean}) {
         {!busy && !error && latest?.stage==='complete' && <><Check size={15}/>{latest.message}</>}
       </div>
       {error && <p className="warning" role="alert">{error}</p>}
+      {error && latest?.suggestion && <div>
+        <p>Simplified description for review</p>
+        <p>{latest.suggestion}</p>
+        <button className="back" onClick={()=>{
+          setPrompt(latest.suggestion!);setLatest(undefined);setError('');setReusable(false)
+        }}>Use this description</button>
+      </div>}
     </div>
     <aside aria-label="Saved scenarios">
       <h2 className="card-title"><History/>Saved scenarios</h2>

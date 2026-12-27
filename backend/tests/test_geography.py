@@ -16,7 +16,9 @@ def world(prompt, seed=31):
 
 
 @pytest.mark.parametrize("prompt,raw", refined().items())
-def test_saved_geometry_and_role_survive_restart(tmp_path, prompt, raw):
+def test_saved_geometry_and_role_survive_restart(tmp_path, prompt, raw, monkeypatch):
+    # Exercise provider validation even for prompts now supported offline.
+    monkeypatch.setattr("backend.intent.local_landscape", lambda _: None)
     path = tmp_path / "test.db"
     api, model = client(path, raw)
     event = generate(api, prompt)[-1]
@@ -128,7 +130,8 @@ def test_unsupported_requests_never_save(tmp_path, extra):
     assert api.get("/api/scenarios").json()==[]
 
 
-def test_missing_named_object_must_be_corrected(tmp_path):
+def test_missing_named_object_must_be_corrected(tmp_path, monkeypatch):
+    monkeypatch.setattr("backend.intent.local_landscape", lambda _: None)
     raw = json.loads(refined()[SCHOOL])
     del raw["objects"]["locker"]
     raw.pop("features")

@@ -90,7 +90,8 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
         match = scenarios.cached(store, body.prompt)
         if body.vary and not match:
             raise HTTPException(409, "Open a current saved plan before varying it.")
-        if not match and "LLM_API_KEY" in missing and not scenarios.intent.local_landscape(body.prompt):
+        if (not match and "LLM_API_KEY" in missing and not scenarios.intent.local_landscape(body.prompt)
+                and not scenarios.intent.live_action(body.prompt)):
             raise HTTPException(503, "Set LLM_API_KEY in .env and restart the backend to generate scenarios.")
         async def stream():
             try:

@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from .quota import Limited, ResearchError
 from . import geography as geo, intent
 from .intent import FeatureError, Features
+from .repair import repair
 from .scenario_registry import (
     COLORS, COMPONENTS, MATERIALS, PROPS, SETTINGS, SURFACES,
     building_blocks, compose, vocabulary,
@@ -203,7 +204,7 @@ def rule_for(plan, item):
 def palette(setting, plan, terrain):
     if plan.features and (geo.natural(plan) or "rooms" in plan.features.active):
         kinds = ({"wall", "partition", "threshold", "wood", setting.surface} if "rooms" in plan.features.active
-                 else geo.LAND | geo.WATER | geo.ROUTES | {"outside", setting.surface})
+                 else geo.LAND | geo.WATER | geo.ROUTES | {"outside", "lane", setting.surface})
         kinds &= {key for row in terrain for key in row}
         return {t: Tile(asset="tile."+t, passable=t not in geo.BLOCKED, elevation=0)
                 for t in sorted(kinds)}
@@ -385,11 +386,17 @@ def interpret(raw, prompt):
             raise ValueError("Duplicate JSON key")
         return fields
 
-    data = json.loads(raw, object_pairs_hook=unique_fields)
-    if data == {"unsupported": True}:
+    prompt = intent.normalize(prompt)
+    fence = re.fullmatch(r"\s*```(?:json)?\s*(.*?)\s*```\s*", raw, re.I | re.S)
+    content = fence[1] if fence else raw
+    # Remove trailing separators only outside quoted strings.
+    content = re.sub(r'"(?:[^"\\]|\\.)*"|,(?=\s*[}\]])',
+                     lambda m: "" if m[0] == "," else m[0], content)
+    data = json.loads(content, object_pairs_hook=unique_fields)
+    if data == {"unsupported": True} or intent.live_action(prompt):
         raise ResearchError("This request is outside the static viewer’s capabilities. "
                             "Describe a single place and its objects without requiring live behavior.")
-    plan = Plan.model_validate(data)
+    plan = Plan.model_validate(repair(data, prompt))
     if plan.site:
         phrase = r"\s+".join(map(re.escape, plan.setting.split()))
         grounded = re.search(r"(?<!\w)" + phrase + r"(?!\w)", prompt, re.I)
@@ -400,7 +407,7 @@ def interpret(raw, prompt):
     if re.search(r"\bblack[ -]holes?\b", prompt, re.I) and "black_hole" not in plan.objects:
         raise ValueError("Missing black hole")
     goal = plan.objective
-    open_ended = re.search(r"\b(?:no |without (?:a |an )?)(?:fixed |predefined )?(?:goal|objective)\b",
+    open_ended = re.search(r"\b(?:no |without (?:a |an )?)(?:specific |fixed |predefined )?(?:goal|objective)\b",
                            prompt, re.I)
     open_ended = open_ended or re.search(
         r"\b(?:just (?:wander(?:ing)?|explor(?:e|ing)|(?:walk|look)(?:ing)? around)|open[- ]ended)\b",
@@ -444,6 +451,30 @@ def cached(store, prompt):
     return None
 
 
+def diagnostic(exc):
+    if isinstance(exc, ValidationError):
+        error = exc.errors(include_input=False)[0]
+        cause = error.get("ctx", {}).get("error")
+        if isinstance(cause, ValueError):
+            return str(cause)
+        field = next(iter(error["loc"]), "")
+        if field=="features":
+            return "Unsupported feature, relation or equipment. Use one landform and one water body."
+        if field=="objects":
+            return "Invalid object name, quantity or attributes. Use 1–20 instances per object type."
+        if field in Plan.model_fields:
+            return f"Invalid or missing {field} in the scene plan ({error['type']})."
+        return "Unexpected field in the scene plan. Only supported scene properties are allowed."
+    if isinstance(exc, (json.JSONDecodeError, RecursionError)):
+        return "The provider returned malformed or excessively nested JSON."
+    if isinstance(exc, FeatureError):
+        return str(exc)
+    if str(exc) in {"Invalid response","Duplicate JSON key","Setting has no support in the description",
+                    "Missing black hole","Unspecified objective","Missing objective","Missing or incompatible objective"}:
+        return str(exc)
+    return "Invalid scene data. Check object counts, dimensions and placement."
+
+
 async def generate(prompt, store, model, *, match=None, vary=False, disconnected=None):
     def event(stage, message, **fields):
         return json.dumps(dict(stage=stage, message=message, **fields)) + "\n"
@@ -465,6 +496,9 @@ async def generate(prompt, store, model, *, match=None, vary=False, disconnected
             yield event("complete", "Variation saved", scenario=saved)
             return
         waited = False
+        if intent.live_action(prompt):
+            raise ResearchError("Movement and autonomous actions are outside the static viewer. "
+                                "Only the starting scene can be represented.")
         local = intent.local_landscape(prompt)
         feedback = None
         for attempt in range(2):
@@ -497,37 +531,21 @@ async def generate(prompt, store, model, *, match=None, vary=False, disconnected
                 world = await run_in_threadpool(construct, plan, seed)
                 break
             except (ValueError, RecursionError) as exc:
-                if local:
-                    raise ResearchError("Local landscape could not be validated. Try fewer features.") from None
-                if isinstance(exc, ValidationError):
-                    cause = exc.errors(include_input=False)[0].get("ctx", {}).get("error")
-                    if isinstance(cause, FeatureError):
-                        exc = cause
-                    elif exc.errors(include_input=False)[0]["loc"][:1] == ("features",):
-                        exc = FeatureError("Unsupported feature, placement or equipment. Use only listed "
-                                           "features and refer to props by their exact object keys.")
-                if isinstance(exc, FeatureError):
-                    if attempt:
-                        raise ResearchError(str(exc)) from None
-                    feedback = str(exc)
-                    continue
-                if attempt:
-                    raise ResearchError("Invalid or unsupported scenario after one correction. "
-                                        "Describe one place, its objects and an optional simple goal.") from None
-                if isinstance(exc, ValidationError):
-                    error = exc.errors(include_input=False, include_context=False)[0]
-                    # Only send schema-owned diagnostics, never arbitrary model values.
-                    if error["type"] == "value_error":
-                        feedback = error["msg"]
-                    else:
-                        field = next(iter(error["loc"]), "")
-                        feedback = error["type"] + " in " + (field if field in Plan.model_fields else "plan")
-                else:
-                    feedback = "Copy setting from the prompt and include site for ordinary places. Check JSON, objects and objective."
+                feedback = diagnostic(exc)
+                if local or attempt:
+                    raise ResearchError(feedback) from None
         yield event("saving", "Saving validated specification")
         saved = await run_in_threadpool(store.save_scenario, prompt, world)
         yield event("complete", "Environment saved locally" if local else "Environment saved", scenario=saved)
     except ResearchError as exc:
-        yield event("error", str(exc))
+        suggestion = None
+        if "outside the static" in str(exc) or str(exc).startswith(("Unsupported","Choose one landform","Routes following")):
+            suggestion = re.split(r"\s+(?:where|while|with (?:a |an )?(?:waterfall|tunnel|volcano|moving|autonomous)|and (?:simulate|make))\b",prompt,1,flags=re.I)[0]
+            if suggestion == prompt:
+                place = intent.words("school hallway|desert village|forest|island|laboratory|mountain|room|park", prompt)
+                suggestion = "Explore the " + place[0] + "." if place else None
+            if suggestion == prompt:
+                suggestion = None
+        yield event("error", str(exc), suggestion=suggestion)
     except sqlite3.Error:
         yield event("error", "Could not save this scenario. Check local database access.")

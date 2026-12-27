@@ -216,6 +216,31 @@ const finishes: Record<string,string[]>={
 
 type PropPaint=(p:Pen,finish:string[])=>void
 export const props:Record<string,PropPaint>={
+  'prop.palm':({box,line,poly})=>{
+    line(ink,0,0,-4,-42,7);line('#b27742',0,-1,-4,-42,5)
+    for(let i=0;i<7;i++) box('#75452b',-3-i/2,-4-i*5,6,2)
+    for(const d of [-1,1]) for(const h of [0,12]){
+      poly('#236348',-4,-40,-4+d*14,-52+h,-4+d*24,-47+h,-4+d*28,-37+h,-4+d*14,-45+h)
+      line('#9abe51',-4,-42,-4+d*14,-52+h,2)
+      line('#78a84b',-4+d*14,-52+h,-4+d*23,-47+h,3)
+    }
+    box('#a56130',-7,-40,7,5)
+  },
+  'prop.window':({box,line})=>{
+    box(ink,-15,-38,31,34);box('#8bd7ed',-13,-36,27,29)
+    line('#d6f9ff',-12,-17,5,-34,3);line('#e3fcff',1,-10,11,-20,2)
+    box('#395878',-1,-36,3,30);box('#395878',-13,-23,27,3)
+    box('#e4dbbc',-18,-7,36,4)
+  },
+  'prop.well':(p)=>{
+    p.oval('#633c31',0,-4,19,10)
+    for(let y=-5;y>=-17;y--) p.oval(y%5?'#c09768':'#88614e',0,y,18,9)
+    p.oval('#ffda96',0,-18,19,10);p.oval('#255275',0,-18,14,7)
+    p.line(aqua,-8,-18,4,-18,2)
+    for(const x of [-16,13]) p.box('#864325',x,-42,4,26)
+    p.box('#703b26',-17,-43,35,5);p.box('#f8ca7d',0,-40,2,20)
+    p.box('#aa5731',-4,-28,10,7)
+  },
   'prop.storage':(p,c)=>{
     crate(p,0,1,14,32,c)
     for(const y of [-32,-29,-10,-7]) p.line('#122438aa',-11,y,-4,y+3)

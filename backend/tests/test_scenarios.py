@@ -186,3 +186,4 @@ def test_real_adapter_payload_with_mock_transport(tmp_path, monkeypatch):
     assert json.loads(body["messages"][1]["content"])["description"] == SPACE
     assert body["max_completion_tokens"] == 2048
     assert body["reasoning_effort"] == "low"
+    assert body["response_format"] == {"type":"json_object"}

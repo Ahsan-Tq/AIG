@@ -5,7 +5,7 @@ from typing import Literal, get_args
 from pydantic import BaseModel, ConfigDict, Field
 
 Feature = Literal["mountain", "hill", "valley", "river", "lake", "coast", "trail", "road",
-                  "bridge", "grove", "rooms", "asteroid_field"]
+                  "bridge", "grove", "rooms", "asteroid_field", "streets"]
 Relation = Literal["through_relief", "descent", "crossing", "corridor_access", "near_black_hole"]
 Equipment = Literal["straw_hat", "apron", "spade", "backpack", "goggles", "lab_coat",
                     "helmet", "uniform", "field_hat", "suit"]
@@ -17,7 +17,7 @@ class Features(BaseModel):
     optional: list[Feature] = Field(default_factory=list, max_length=12)
     relations: list[Relation] = Field(default_factory=list, max_length=5)
     required_objects: list[str] = Field(default_factory=list, max_length=12)
-    placement: dict[str, Literal["by_water", "by_route", "in_room", "in_corridor"]] = Field(
+    placement: dict[str, Literal["by_water", "by_route", "in_room", "in_corridor", "center", "wall_side"]] = Field(
         default_factory=dict, max_length=12)
     equipment: list[Equipment] = Field(default_factory=list, max_length=10)
     pine: bool = Field(default=False, exclude_if=lambda value: not value)
@@ -74,10 +74,11 @@ KITS = {
 }
 # Backstop familiar nouns even if the model omits them from its manifest.
 NOUNS = {
+    "window": ("window",), "water well": ("well",),
     "locker": ("storage",), "classroom": ("doorway",), "desk": ("table",),
     "bench": ("seat",), "cabin": ("structure",), "hut": ("structure",),
     "tower": ("structure",), "barn": ("structure",),
-    "black hole": ("black_hole",), "asteroid": ("asteroid",), "tree": ("tree",),
+    "black hole": ("black_hole",), "asteroid": ("asteroid",), "tree": ("tree", "palm"),
     "rock": ("rock",), "console": ("console",), "sample": ("sample",),
     "beacon": ("beacon",), "crate": ("crate",), "shelter": ("shelter",),
     "cabinet": ("cabinet",), "spill": ("spill",), "fuel cell": ("fuel_cell",),
@@ -146,11 +147,30 @@ def extract(plan, prompt):
         for pattern, zone in [(r"river|stream|lake|sea|coast", "by_water"), (r"road|trail|path", "by_route")]:
             if words(noun + r"(?:es|s)? (?:next to|along|beside|by) (?:a |the )?(?:" + pattern + ")", prompt):
                 f.placement.update(dict.fromkeys(matches, zone))
+    if words("palm trees?", prompt) and not any(getattr(o, "type", "") == "palm" for o in plan.objects.values()):
+        raise FeatureError("Missing palm trees. Use the palm component.")
+    if words("sandstone houses?", prompt) and not any(
+            getattr(o, "type", "") == "structure" and o.material == "sandstone" and words("houses?",o.name)
+            for o in plan.objects.values()):
+        raise FeatureError("Missing sandstone houses. Use structures with sandstone material.")
+    if words("desert village", prompt):
+        if not plan.site or plan.site.surface != "sand":
+            raise FeatureError("A desert village needs outdoor sand terrain.")
+        if words("streets?", prompt):
+            req.add("streets")
+        if words("water well at (?:its|the) cent(?:re|er)", prompt):
+            for k, obj in plan.objects.items():
+                if getattr(obj, "type", "") == "well":
+                    f.placement[k] = "center"
     if "rooms" in req:
         for k, obj in plan.objects.items():
             label = k + " " + getattr(obj, "name", "")
             if words("lockers?", label):
+                if words("blue lockers?", prompt) and obj.color != "blue":
+                    raise FeatureError("The requested lockers must be blue.")
                 f.placement[k] = "in_corridor"
+            elif getattr(obj, "type", "") == "window":
+                f.placement[k] = "wall_side"
             elif words("desks?", label):
                 f.placement[k] = "in_room"
     if "bridge" in req:
@@ -196,18 +216,102 @@ def extract(plan, prompt):
                     relations=sorted(relations), bridge_material=f.bridge_material)
 
 
+def normalize(text):
+    spelling = {"schol":"school", "halway":"hallway", "halllway":"hallway", "corridor":"hallway",
+                "locckers":"lockers", "lockrs":"lockers", "gardner":"gardener", "mountian":"mountain",
+                "moutain":"mountain", "traveler":"traveller", "vilage":"village", "abandond":"abandoned",
+                "abondoned":"abandoned", "laboratry":"laboratory", "lab":"laboratory",
+                "spaceship":"spacecraft", "scienist":"scientist", "wanderring":"wandering"}
+    return re.sub(r"\b[a-z]+\b", lambda m: spelling.get(m[0].lower(), m[0]), " ".join(text.split()), flags=re.I)
+
+
+def live_action(prompt):
+    return words(r"autonomously|autonomous (?:crowd|agents?|behavior|behaviour|simulation)|real[- ]time simulation|simulate (?:traffic|physics)|"
+                 r"(?:agents?|characters?|people|cars|students) (?:move|walk|talk|drive) (?:around|on their own)", prompt)
+
+
 def local_landscape(prompt):
+    """Only consume fully matched descriptions. Leave unknown details to the model."""
+    text = normalize(prompt).lower().rstrip("!. ")
+    text = re.sub(r"^(?:please |imagine |imagine that )?", "", text)
+    text = re.sub(r"^(?:you're|i am|i'm|you are|as) ", "", text)
+    text = re.sub(r"[., ]+(?:(?:you|i) have |with )?no (?:specific |fixed )?(?:objective|goal)$", "", text)
+    result = downhill(text)
+    if result:
+        return result
+    match = re.fullmatch(
+        r"(?:(?:a |an )?(student|traveller|scientist|explorer|gardener|pilot) )?"
+        r"(?:(?:wander|wandering|walk|walking|explore|exploring|pilot|piloting|fly|flying|standing|inside|in) "
+        r"(?:(?:through|around|inside|down|in) )?)?(?:a |an |the )?(?:small )?"
+        r"(school hallway|desert village|abandoned laboratory|spacecraft)"
+        r"(?:(?: with | containing | near |, )(.+))?", text)
+    if not match:
+        return None
+    role, place, details = match.groups()
+    objects, placement, required = {}, {}, []
+    data = dict(name=place.title(), role=role or "explorer", width=19, height=17,
+                layout="scattered", resources=dict(health=100), objects=objects, objective=None)
+    if place == "abandoned laboratory" and not details:
+        return dict(data, setting="laboratory", condition="abandoned",
+                    objects=dict(console=3, cabinet=5, sample=5, spill=3, crate=3))
+    if place == "spacecraft" and " near " in text and details in ("a black hole", "the black hole", "black hole"):
+        return dict(data, setting="space", condition="vacuum", objects=dict(black_hole=1, asteroid=6))
+    if " near " in text or place not in ("school hallway", "desert village"):
+        return None
+    indoor = place == "school hallway"
+    data.update(setting=place, layout="aisle" if indoor else "clustered",
+                condition="lit" if indoor else "clear",
+                site=dict(enclosure="indoor" if indoor else "outdoor", surface="tile" if indoor else "sand"))
+    for item in re.split(r", *(?:and )?| and ", details or ""):
+        item = re.sub(r"^(?:a |an )", "", item)
+        if not item:
+            continue
+        if indoor and re.fullmatch(r"(?:(?:blue|green|red|white|yellow|black) )?lockers?", item):
+            objects["locker"] = dict(name="Locker", type="storage", count=8 if item.endswith("s") else 1,
+                                     color=item.split()[0] if " " in item else "neutral", material="metal")
+        elif indoor and item in ("classrooms", "classroom doors", "classroom door"):
+            objects["classroom"] = dict(name="Classroom door", type="doorway",
+                                        count=4 if item.endswith("s") else 1, color="brown")
+        elif indoor and item in ("benches", "bench"):
+            objects["bench"] = dict(name="Bench", type="seat", count=3 if item=="benches" else 1, color="brown")
+        elif indoor and item in ("windows", "window"):
+            objects["window"] = dict(name="Window", type="window", count=6 if item=="windows" else 1, material="glass")
+        elif not indoor and item in ("sandstone houses", "houses"):
+            objects["house"] = dict(name=item.capitalize(), type="structure", count=10,
+                                    material="sandstone" if "sandstone" in item else "stone", color="yellow")
+        elif not indoor and item in ("streets", "narrow streets"):
+            required.append("streets")
+        elif not indoor and item in ("palm trees", "trees"):
+            if item=="palm trees":
+                objects["palm"]=dict(name="Palm tree", type="palm", count=9)
+            else:
+                objects["tree"] = 9
+        elif not indoor and re.fullmatch(r"(?:water )?well(?: at (?:its|the) cent(?:re|er))?", item):
+            objects["well"] = dict(name="Water well", type="well", material="stone")
+            if " at " in item:
+                placement["well"] = "center"
+        else:
+            return None
+    if "classroom" in objects and "bench" in objects:
+        placement["bench"] = "in_corridor"
+    if "streets" in required and "house" in objects:
+        placement["house"] = "by_route"
+    data["features"] = dict(required=required, required_objects=list(objects), placement=placement)
+    return data
+
+
+def downhill(prompt):
     """Parse a narrow outdoor grammar without spending a model request."""
     text = " ".join(prompt.lower().split())
     match = re.fullmatch(
         r"(?:you are |as )?(?:a |an )?(gardener|student|explorer|scientist|astronaut) "
         r"(?:walking down|descending|hiking down) (?:a |the )?(mountain|hill|valley) "
         r"(?:through which |with )?(?:a |the )?(?:winding )?(river|stream)(?: flows)?"
-        r"[., ]+(?:there (?:are|is) |with )?(.+?)[.!]?", text)
+        r"(?:[., ]+(?:there (?:are|is) |with )?(.+?))?[.!]?", text)
     if not match:
         return None
     role, terrain, _, details = match.groups()
-    items = re.split(r", *(?:and )?| and ", details)
+    items = re.split(r", *(?:and )?| and ", details) if details else []
     objects = {}
     for item in items:
         if item in {"pine trees", "trees", "pines"}:

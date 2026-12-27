@@ -52,6 +52,9 @@ def configure(plan):
     active = f.active
     inside = plan.environment.border in ("wall", "hull")
     space = plan.environment.surface == "void"
+    if "streets" in active:
+        need(plan.environment.surface == "sand" and active == {"streets"},
+             "Village lanes require a sandy site without other terrain layers.")
     if "rooms" in active:
         need(inside, "Connected rooms require an indoor setting.")
         doors = sum(v.count for v in plan.objects.values() if getattr(v, "type", "") == "doorway")
@@ -191,6 +194,11 @@ def landscape(plan, rng):
     for x, y in geo.river:
         geo.heights[y][x] = round((1-y/(h-1))*(11 if "mountain" in active else 4 if active & RELIEF else 0))
         grid[y][x] = "river"
+    if "streets" in active:
+        for y in range(2,h-2):
+            for x in range(2,w-2):
+                if abs(x-w//2)==2 or abs(y-mid)==2:
+                    grid[y][x] = "lane"
     previous = None
     for x, y in geo.route:
         need(grid[y][x] not in {"water", "sea", "outside", "lake"}, "Route intersects a boundary.")
@@ -258,8 +266,12 @@ def neighbors(x, y):
 def zone_ok(key, point, plan, grid, geo):
     x, y = point
     zone = plan.features.placement.get(key)
+    if zone == "center":
+        return (x,y) == (plan.width//2,plan.height//2)
+    if zone == "wall_side":
+        return y == 1 or x == 1
     if zone in ("by_water", "by_route"):
-        kinds = WATER if zone == "by_water" else ROUTES
+        kinds = WATER if zone == "by_water" else ROUTES | {"lane"}
         return any(grid[b][a] in kinds for a,b in neighbors(x,y)
                    if 0 <= a < plan.width and 0 <= b < plan.height)
     if zone == "in_room":
@@ -275,22 +287,27 @@ def place(plan, grid, geo, rng):
     w, h = plan.width, plan.height
     spawn = tuple(geo.route[len(geo.route)//3]) if geo.route else min(
         floor, key=lambda p: abs(p[0]-w//2)+abs(p[1]-h//2))
+    if "center" in plan.features.placement.values() and spawn == (w//2,h//2):
+        spawn = (w//2-1,h//2)
     positions = {r.door: tuple(r.entrance) for r in geo.rooms}
     keep = {spawn, *positions.values(), *(tuple(p) for p in geo.route)}
     # Tall foreground props on the next diagonal would cover the character.
     sx, sy = spawn
     keep.update((sx+i, sy+j) for i,j in [(0,1),(1,0),(1,1),(2,2)])
+    if "center" in plan.features.placement.values():
+        keep.discard((w//2,h//2))
+        keep.update((w//2+i,h//2+i) for i in (1,2,3))
     # Keep canopies and other tall props out of the isometric sightline to a crossing.
     for x,y in geo.route:
         if grid[y][x] in DECK:
             keep.update((x+i, y+j) for i in range(4) for j in range(4) if abs(i-j) <= 1)
     for x,y in positions.values():
         keep.update(neighbors(x,y))
-    available = [(x,y) for x,y in floor if (x,y) not in keep and grid[y][x] not in {"snow", "threshold"}
+    available = [(x,y) for x,y in floor if (x,y) not in keep and grid[y][x] not in {"snow", "threshold", "lane"}
                  and (not geo.rooms or y != h//2)]
     rng.shuffle(available)
     centers = available[:3]
-    keys = sorted(plan.objects, key=lambda k: (k not in plan.features.placement, k=="tree", k))
+    keys = sorted(plan.objects, key=lambda k: (plan.features.placement.get(k)!="center", k not in plan.features.placement, k=="tree", k))
     for key in keys:
         if key == "tree" and centers:
             available.sort(key=lambda p: min((p[0]-a)**2+(p[1]-b)**2 for a,b in centers)+rng.random()*10)
@@ -347,6 +364,9 @@ def verify(world):
              tuple(b) in neighbors(*a) for a,b in zip(points, points[1:])), "Disconnected route or river.")
         return [geo.heights[y][x] for x,y in points]
 
+    if "streets" in active:
+        need(cells({"lane"}) == {(x,y) for x in range(2,w-2) for y in range(2,h-2)
+                                 if abs(x-w//2)==2 or abs(y-h//2)==2}, "Missing village streets.")
     stream, path = trace(geo.river), trace(geo.route)
     water = set(map(tuple, geo.river))
     route = set(map(tuple, geo.route))
@@ -407,6 +427,6 @@ def verify(world):
         need(not geo.rooms, "Unexpected rooms.")
     for o in world.objects:
         p = o.position.x, o.position.y
-        need(p not in route and zone_ok(o.kind,p,plan,grid,geo), "Object violates its requested placement.")
+        need(grid[p[1]][p[0]]!="lane" and p not in route and zone_ok(o.kind,p,plan,grid,geo), "Object violates its requested placement.")
     if route:
         need((world.agent.position.x,world.agent.position.y) in route, "Spawn must be on the route.")

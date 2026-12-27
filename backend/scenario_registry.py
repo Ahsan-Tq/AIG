@@ -85,13 +85,13 @@ SURFACES = {
     "outdoor": {"grass": "earth", "paving": "tile", "asphalt": "paving", "sand": "earth"},
 }
 COLORS = ("neutral", "blue", "green", "red", "yellow", "brown", "white", "black")
-MATERIALS = ("unspecified", "wood", "metal", "glass", "plastic", "stone", "fabric", "ceramic")
+MATERIALS = ("unspecified", "wood", "metal", "glass", "plastic", "stone", "fabric", "ceramic", "sandstone")
 # Each entry defines a local illustration and an allowlist of rule descriptors.
 PROPS = {
     key: {"inspect": Component("inspect", "show_attributes", height)}
     for key, height in {
         "storage": 2, "doorway": 2, "seat": 1, "table": 1, "sign": 2,
-        "plant": 1, "structure": 3, "vehicle": 1, "prop": 1,
+        "plant": 1, "window": 2, "well": 2, "palm": 3, "structure": 3, "vehicle": 1, "prop": 1,
     }.items()
 }
 PROPS["seat"]["rest"] = Component("rest", "gain", resource="health", amount=10)

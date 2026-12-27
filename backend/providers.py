@@ -156,6 +156,7 @@ class ChatCompletions:
         options = {"max_completion_tokens": 2048}
         if self.model.startswith("openai/gpt-oss-") and urlsplit(self.url).hostname == "api.groq.com":
             options["reasoning_effort"] = "low"
+            options["response_format"] = {"type": "json_object"}
         return await self._complete(instructions, payload, **options)
 
     async def _complete(self, instructions, payload, **options):
@@ -179,6 +180,8 @@ class ChatCompletions:
                 raise ValueError
             return answer.strip()
         except (KeyError, IndexError, TypeError, ValueError):
+            if "description" in payload:
+                raise ResearchError("The model returned an incomplete scenario. Try fewer objects.") from None
             raise ResearchError("The model did not return a complete explanation.") from None
 
 

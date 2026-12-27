@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi.testclient import TestClient
 
@@ -120,7 +120,8 @@ def run(serve=False):
     with TemporaryDirectory() as folder:
         path = Path(folder) / "render.sqlite3"
         providers = (None, model, ["TAVILY_API_KEY"])
-        with TestClient(create_app(path, providers)) as client:
+        # Replay the supplied model fixtures, including plans with optional decoration.
+        with patch("backend.intent.local_landscape", return_value=None), TestClient(create_app(path, providers)) as client:
             for prompt in plans:
                 events = generate(client, prompt)
                 assert events[-1]["stage"] == "complete", (prompt, events[-1])

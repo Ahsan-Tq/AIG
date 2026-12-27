@@ -8,6 +8,7 @@ export const materials:Record<string,Material> = {
   'tile.shale':{style:'ground',colors:['#807e79','#90918a','#777d78']},
   'tile.snow':{style:'ground',colors:['#ecf5ed','#c2d2df','#e2e7eb']},
   'tile.road':{style:'metal',colors:['#575d60','#54565c']},
+  'tile.lane':{style:'ground',colors:['#bd854b','#c18a54']},
   'tile.trail':{style:'ground',colors:['#c49c61','#e2bb71']},
   'tile.river':{style:'sea',colors:['#2e98ae','#32b6bc']},
   'tile.sea':{style:'sea',colors:['#266e9b','#237ea6']},
