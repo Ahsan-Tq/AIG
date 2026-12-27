@@ -5,7 +5,8 @@ from contextlib import closing
 import pytest
 from pydantic import ValidationError
 
-from backend.scenarios import Scenario, construct, interpret
+from backend.store import Store
+from backend.scenarios import Plan, Scenario, construct, interpret
 from backend.tests.render_fixtures import SCHOOL, ordinary
 from backend.tests.test_scenarios import SPACE, client, generate, plan
 
@@ -25,7 +26,7 @@ def test_ordinary_world_round_trip(tmp_path, prompt, raw):
     assert model.await_count == 1
     snapshot = events[-1]["scenario"]
     world = Scenario.model_validate(snapshot["world"])
-    assert world.version == 2 and world.plan.setting in prompt
+    assert world.version == 3 and world.plan.setting in prompt and world.plan.features
     assert world.plan.objective is None and world.objective_target_id is None
     assert construct(interpret(raw, prompt), world.seed) == world
     assert len(world.objects) == sum(world.plan.counts().values())
@@ -34,9 +35,11 @@ def test_ordinary_world_round_trip(tmp_path, prompt, raw):
         assert world.plan.role == "student"
         assert world.plan.objects["locker"].material == "metal"
         assert {o.sprite for o in world.objects} == {"prop.storage", "prop.doorway"}
-        assert {o.position.y for o in world.objects} == {1, 6}
+        assert len(world.geography.rooms) == 4
+        assert all(abs(o.position.y - world.plan.height//2) == 1
+                   for o in world.objects if o.kind == "locker")
         assert all(rule.interaction == "inspect" for rule in world.rules)
-        assert world.agent.position.y == 4
+        assert world.agent.position.y == world.plan.height//2
     reopened, never = client(path, missing=["LLM_API_KEY"])
     assert reopened.get("/api/scenarios/1").json() == snapshot
     assert reopened.get("/api/knowledge").json()["count"] == 0
@@ -93,7 +96,9 @@ def test_empty_unknown_site_and_long_axis():
     prompt = "In an empty moonstone gallery. My objective is to explore."
     raw = hallway(setting="moonstone gallery", width=8, height=20, objects={})
     assert not construct(interpret(raw, prompt), 20).objects
-    vertical = construct(interpret(hallway(width=8, height=20), SCHOOL), 20)
+    vertical = construct(interpret(hallway(width=8, height=20, setting="hallway",
+                                           objects={"locker": {"name": "Locker", "type": "storage", "count": 6}}),
+                                   "In a hallway with lockers"), 20)
     assert all(o.position.x in (1, 6) for o in vertical.objects)
 
 
@@ -114,13 +119,15 @@ def test_tampered_snapshot(fault):
 
 def test_v1_and_v2_share_database_without_rewriting_v1(tmp_path):
     path = tmp_path / "db"
-    api, _ = client(path, plan(), hallway())
-    old = generate(api, SPACE)[-1]["scenario"]
+    store = Store(path)
+    old = store.save_scenario(SPACE, construct(Plan.model_validate_json(plan()), 1))
     assert old["world"]["version"] == 1 and "site" not in old["world"]["plan"]
     with closing(sqlite3.connect(path)) as db:
         query = "SELECT specification FROM scenarios WHERE id=1"
         before = db.execute(query).fetchone()
-        new = generate(api, SCHOOL)[-1]["scenario"]
+        new = store.save_scenario(SCHOOL, construct(Plan.model_validate_json(hallway()), 2))
+        assert new["world"]["version"] == 2 and "geography" not in new["world"]
+        assert {o["position"]["y"] for o in new["world"]["objects"]} == {1, 6}
         reopened, never = client(path, missing=["LLM_API_KEY"])
         assert reopened.get("/api/scenarios/1").json() == old
         assert reopened.get("/api/scenarios/2").json() == new

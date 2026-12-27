@@ -11,6 +11,8 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .providers import ResearchError
+from . import geography as geo, intent
+from .intent import FeatureError, Features
 from .scenario_registry import (
     COLORS, COMPONENTS, MATERIALS, PROPS, SETTINGS, SURFACES,
     building_blocks, compose, vocabulary,
@@ -83,6 +85,7 @@ class Plan(Record):
     objects: dict[Key, Count | Prop] = Field(max_length=12)
     resources: dict[str, Quantity]
     objective: Objective | None
+    features: Features | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @property
     def environment(self):
@@ -92,6 +95,8 @@ class Plan(Record):
 
     @property
     def version(self):
+        if self.features is not None:
+            return 3
         return 2 if self.site or any(isinstance(o, Prop) for o in self.objects.values()) else 1
 
     def counts(self):
@@ -119,7 +124,8 @@ class Plan(Record):
         if not self.resources.keys() <= set(setting.resources) or not self.resources.get("health"):
             raise ValueError("Invalid starting resources")
         limit = (self.width - 2) * (self.height - 2) // 3
-        if sum(self.counts().values()) > min(limit, len(placement_cells(self))):
+        capacity = limit if self.features and "rooms" in self.features.active else min(limit, len(placement_cells(self)))
+        if sum(self.counts().values()) > capacity:
             raise ValueError("Too many objects for the interior or aisle edges")
         goal = self.objective
         if goal and (goal.target not in self.objects or self.component(goal.target).action != goal.action):
@@ -181,7 +187,8 @@ def item_for(plan, kind, index, x, y):
     sprite = "prop." + spec.type if isinstance(spec, Prop) else "object." + kind
     return Item(id=f"{kind}_{index}", kind=kind, position=Point(x=x, y=y),
                 sprite=sprite, elevation=0, height=component.height,
-                animation=component.animation, blocks=True, hazard=component.hazard)
+                animation=component.animation, hazard=component.hazard,
+                blocks=not (plan.features and "rooms" in plan.features.active and sprite == "prop.doorway"))
 
 
 def rule_for(plan, item):
@@ -190,13 +197,20 @@ def rule_for(plan, item):
                 resource=component.resource, amount=component.amount)
 
 
-def palette(setting):
+def palette(setting, plan, terrain):
+    if plan.features and (geo.natural(plan) or "rooms" in plan.features.active):
+        kinds = ({"wall", "partition", "threshold", "wood", setting.surface} if "rooms" in plan.features.active
+                 else geo.LAND | geo.WATER | geo.ROUTES | {"outside", setting.surface})
+        kinds &= {key for row in terrain for key in row}
+        return {t: Tile(asset="tile."+t, passable=t not in geo.BLOCKED, elevation=0)
+                for t in sorted(kinds)}
     return {t: Tile(asset="tile." + t, passable=t != setting.border, elevation=0)
             for t in (setting.surface, setting.accent, setting.border) if t}
 
 
 class Scenario(Record):
-    version: Literal[1, 2] = 1
+    version: Literal[1, 2, 3] = 1
+    geography: geo.Geography | None = Field(default=None, exclude_if=lambda value: value is None)
     seed: int = Field(ge=0, le=4294967295)
     plan: Plan
     family: str
@@ -214,23 +228,28 @@ class Scenario(Record):
     def consistent(self):
         plan = self.plan
         setting = plan.environment
-        if (self.version != plan.version or self.family != setting.family or self.tiles != palette(setting)
+        if (self.version != plan.version or self.family != setting.family or self.tiles != palette(setting, plan, self.terrain)
                 or self.effect != "effect." + plan.condition or self.agent.role != plan.role
                 or self.agent.sprite != "agent." + setting.sprite):
             raise ValueError("Invalid environment metadata")
         if len(self.terrain) != plan.height or any(len(row) != plan.width for row in self.terrain):
             raise ValueError("Invalid terrain dimensions")
+        if (self.geography is not None) != (self.version == 3):
+            raise ValueError("Inconsistent geography version")
+        outdoor = plan.features and geo.natural(plan)
+        rooms = plan.features and "rooms" in plan.features.active
+        border = "wall" if rooms else setting.border
         floor = nx.grid_2d_graph(plan.width, plan.height)
         for y, row in enumerate(self.terrain):
             for x, kind in enumerate(row):
                 rim = x in (0, plan.width-1) or y in (0, plan.height-1)
-                if kind not in self.tiles or (kind == setting.border) != bool(rim and setting.border):
+                if kind not in self.tiles or (not outdoor and (kind == border) != bool(rim and border)):
                     raise ValueError("Invalid tile or boundary")
                 if not self.tiles[kind].passable:
                     floor.remove_node((x, y))
         expected = {f"{kind}_{i}": (kind, i) for kind, count in plan.counts().items()
                     for i in range(1, count+1)}
-        aisle = set(placement_cells(plan)) if plan.layout == "aisle" else None
+        aisle = set(placement_cells(plan)) if plan.layout == "aisle" and not (rooms or outdoor) else None
         for item in self.objects:
             key = expected.pop(item.id, None)
             pos = item.position.x, item.position.y
@@ -238,7 +257,8 @@ class Scenario(Record):
                 raise ValueError("Aisle must remain clear")
             if not key or item != item_for(plan, *key, *pos) or pos not in floor:
                 raise ValueError("Invalid object, overlap or position")
-            floor.remove_node(pos)
+            if item.blocks:
+                floor.remove_node(pos)
         if expected or self.rules != [rule_for(plan, item) for item in self.objects]:
             raise ValueError("Missing objects or inconsistent rules")
         if any(rule.resource and rule.resource not in plan.resources for rule in self.rules):
@@ -257,47 +277,67 @@ class Scenario(Record):
         target = plan.objective.target + "_1" if plan.objective else None
         if self.objective_target_id != target:
             raise ValueError("Invalid objective reference")
+        if self.version == 3:
+            geo.verify(self)
         return self
 
 
 def construct(plan: Plan, seed: int) -> Scenario:
     setting = plan.environment
     rng = Random(seed)
-    terrain = []
-    for y in range(plan.height):
-        row = []
-        for x in range(plan.width):
-            ring = min(x, y, plan.width-1-x, plan.height-1-y)
-            if setting.border and ring == 0:
-                tile = setting.border
-            elif plan.layout == "aisle":
-                cross, size = (y, plan.height) if plan.width >= plan.height else (x, plan.width)
-                path = abs(2 * cross - size + 1) <= 2
-                # Paths cut through lawns. Roads and corridors have sidewalks or trim.
-                use_accent = path if setting.surface in ("grass", "sand") else ring <= 1
-                tile = setting.accent if use_accent else setting.surface
-            elif (not plan.site and plan.setting == "island" and ring == 1) or rng.random() < .2:
-                tile = setting.accent
-            else:
-                tile = setting.surface
-            row.append(tile)
-        terrain.append(row)
-    # Reserve a connected lattice of clear lanes, even at maximum object density.
-    cells = placement_cells(plan)
-    rng.shuffle(cells)
-    if plan.layout == "clustered":
-        cx, cy = rng.choice(cells)
-        cells.sort(key=lambda p: abs(p[0]-cx) + abs(p[1]-cy))
-    elif plan.layout == "perimeter":
-        cells.sort(key=lambda p: min(p[0], p[1], plan.width-1-p[0], plan.height-1-p[1]))
-    objects = []
-    for kind, count in sorted(plan.counts().items()):
-        for index in range(1, count+1):
-            objects.append(item_for(plan, kind, index, *cells[len(objects)]))
-    spawn = Point(x=plan.width//2, y=2*(plan.height//4))
-    if plan.layout == "aisle":
-        spawn = Point(x=plan.width//2, y=plan.height//2)
-    return Scenario(version=plan.version, seed=seed, plan=plan, family=setting.family, tiles=palette(setting),
+    layers = None
+    if plan.features and ("rooms" in plan.features.active or geo.natural(plan)):
+        terrain, layers = (geo.interior(plan) if "rooms" in plan.features.active
+                           else geo.landscape(plan, rng))
+        (sx,sy), positions = geo.place(plan, terrain, layers, rng)
+        spawn = Point(x=sx, y=sy)
+        objects = [item_for(plan, k, i, *positions[f"{k}_{i}"]) for k,n in sorted(plan.counts().items())
+                   for i in range(1,n+1)]
+    else:
+        terrain = []
+        for y in range(plan.height):
+            row = []
+            for x in range(plan.width):
+                ring = min(x, y, plan.width-1-x, plan.height-1-y)
+                if setting.border and ring == 0:
+                    tile = setting.border
+                elif plan.layout == "aisle":
+                    cross, size = (y, plan.height) if plan.width >= plan.height else (x, plan.width)
+                    path = abs(2 * cross - size + 1) <= 2
+                    # Paths cut through lawns. Roads and corridors have sidewalks or trim.
+                    use_accent = path if setting.surface in ("grass", "sand") else ring <= 1
+                    tile = setting.accent if use_accent else setting.surface
+                elif (not plan.site and plan.setting == "island" and ring == 1) or rng.random() < .2:
+                    tile = setting.accent
+                else:
+                    tile = setting.surface
+                row.append(tile)
+            terrain.append(row)
+        # Reserve a connected lattice of clear lanes, even at maximum object density.
+        cells = placement_cells(plan)
+        rng.shuffle(cells)
+        if plan.layout == "clustered":
+            cx, cy = rng.choice(cells)
+            cells.sort(key=lambda p: abs(p[0]-cx) + abs(p[1]-cy))
+        elif plan.layout == "perimeter":
+            cells.sort(key=lambda p: min(p[0], p[1], plan.width-1-p[0], plan.height-1-p[1]))
+        objects = []
+        near = plan.features and "near_black_hole" in plan.features.relations
+        order = sorted(plan.counts().items(), key=lambda pair: (bool(near and pair[0] != "black_hole"), pair[0]))
+        for kind, count in order:
+            for index in range(1, count+1):
+                if near and kind == "black_hole" and index == 1:
+                    target = next((i for i in range(len(objects),len(cells))
+                                   if 2 <= abs(cells[i][0]-plan.width//2)+abs(cells[i][1]-2*(plan.height//4)) <= 5), None)
+                    if target is not None:
+                        cells[len(objects)], cells[target] = cells[target], cells[len(objects)]
+                objects.append(item_for(plan, kind, index, *cells[len(objects)]))
+        spawn = Point(x=plan.width//2, y=2*(plan.height//4))
+        if plan.layout == "aisle":
+            spawn = Point(x=plan.width//2, y=plan.height//2)
+        if plan.features:
+            layers = geo.Geography(heights=[[0]*plan.width for _ in range(plan.height)])
+    return Scenario(geography=layers, version=plan.version, seed=seed, plan=plan, family=setting.family, tiles=palette(setting, plan, terrain),
                     effect="effect." + plan.condition, terrain=terrain,
                     agent=Actor(role=plan.role, position=spawn, sprite="agent." + setting.sprite),
                     objects=objects, rules=[rule_for(plan, item) for item in objects],
@@ -315,12 +355,12 @@ an unfamiliar name. Never substitute a different place. Example of the JSON shap
 "objective":null}
 Use an exact short place phrase copied from the description for setting. Choose indoor/outdoor
 and a supported surface and condition. Dimensions 8..32. For streets, hallways, paths and rows
-choose aisle, longer than wide, with fixtures along both edges (at most 2*(long side-2) total).
+choose aisle for ordinary sites. Connected rooms and terrain routes override aisle placement.
 Otherwise use scattered, clustered or perimeter. Match the role. Include named objects.
 Use lowercase snake_case keys. Each value is either an integer count for a listed built-in
 object, or a named prop record with a distinct key, name, type and optional count, color,
 material and interaction. Use prop for unfamiliar shapes. Use storage for lockers or shelves,
-doorway for entrances to adjacent rooms (represent rooms by labeled doors), seat for benches.
+doorway for entrances to connected rooms, seat for benches.
 Only listed values. Omit uncertain attributes. Default is one inspectable instance.
 Max 12 keys, count 1..20 each, sum <= one third of interior. Resources 0..999 with positive health.
 Composed scene vocabulary:
@@ -337,7 +377,7 @@ Include that target with the matching interaction. Escape requires an exit or es
 Contact is never an objective. Rules are metadata only. There is no movement, NPC behavior, physics,
 room transitions or running simulation. If the user requires a mechanic to run or an unsupported
 goal, multi-step task or quantified outcome, return {"unsupported":true}. Never invent actions,
-scripts, properties or asset paths."""
+scripts, properties or asset paths.""" + intent.INSTRUCTIONS
 
 
 def interpret(raw, prompt):
@@ -393,7 +433,8 @@ def interpret(raw, prompt):
     else:
         for key in plan.environment.resources:
             plan.resources.setdefault(key, 0)
-    return plan
+    plan.features = intent.extract(plan, prompt)
+    return geo.configure(plan)
 
 
 async def generate(prompt, store, model):
@@ -412,10 +453,22 @@ async def generate(prompt, store, model):
             try:
                 yield event("checking", "Checking the plan against available components")
                 plan = interpret(raw, prompt)
-                yield event("building", "Constructing terrain and validating placement and rules")
+                yield event("building", "Constructing terrain and checking requested features, placement and rules")
                 world = await run_in_threadpool(construct, plan, seed)
                 break
             except (ValueError, RecursionError) as exc:
+                if isinstance(exc, ValidationError):
+                    cause = exc.errors(include_input=False)[0].get("ctx", {}).get("error")
+                    if isinstance(cause, FeatureError):
+                        exc = cause
+                    elif exc.errors(include_input=False)[0]["loc"][:1] == ("features",):
+                        exc = FeatureError("Unsupported feature, placement or equipment. Use only listed "
+                                           "features and refer to props by their exact object keys.")
+                if isinstance(exc, FeatureError):
+                    if attempt:
+                        raise ResearchError(str(exc)) from None
+                    feedback = str(exc)
+                    continue
                 if attempt:
                     raise ResearchError("Invalid or unsupported scenario after one correction. "
                                         "Describe one place, its objects and an optional simple goal.") from None

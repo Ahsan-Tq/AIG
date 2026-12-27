@@ -72,8 +72,46 @@ def examples():
     }
 
 
+GARDENER = "You are a gardener walking down a mountain through which a river flows."
+BRIDGE = "An explorer crossing a forest using a wooden bridge over a river."
+SCIENTIST = "A scientist inside an abandoned laboratory."
+ORBIT = "A spacecraft travelling through an asteroid field near a black hole."
+
+
+def refined():
+    return {
+        GARDENER: plan("mountain", name="Alpine Headwaters", role="gardener", width=17, height=17,
+                       site=dict(enclosure="outdoor", surface="grass"), condition="clear",
+                       objects=dict(tree=11, rock=6, berries=3), resources=dict(health=100), objective=None,
+                       features=dict(required=["mountain", "river", "trail"], optional=["grove"],
+                                     relations=["through_relief", "descent"], equipment=["straw_hat", "spade"])),
+        BRIDGE: plan("forest", name="Willow Crossing", role="explorer", width=16, height=15,
+                     condition="clear", resources=dict(health=100, food=2), objective=None,
+                     objects=dict(tree=20, rock=4, berries=4, shelter=1),
+                     features=dict(required=["grove", "river", "bridge"], relations=["crossing"],
+                                   bridge_material="wood", placement={"rock":"by_water"})),
+        SCIENTIST: plan("laboratory", name="Silent Instruments", role="scientist", width=12, height=10,
+                        condition="abandoned", resources=dict(health=90), objective=None,
+                        objects=dict(cabinet=5, spill=4, sample=4, console=3, crate=3),
+                        features=dict(equipment=["goggles","lab_coat"])),
+        ORBIT: plan(name="Periapsis", role="pilot", width=14, height=12, objective=None,
+                    objects=dict(black_hole=1, asteroid=15, debris=3),
+                    features=dict(required=["asteroid_field"], relations=["near_black_hole"],
+                                  required_objects=["black_hole","asteroid"])),
+        "A student wandering through a school hallway with lockers and classrooms.": plan(
+            "school hallway", name="East Wing", role="student", width=17, height=16, layout="aisle",
+            site=dict(enclosure="indoor", surface="tile"), condition="lit", resources=dict(health=100),
+            objects=dict(locker=dict(name="Locker", type="storage", count=10, color="blue", material="metal"),
+                         classroom=dict(name="Classroom door", type="doorway", count=4, color="brown"),
+                         desk=dict(name="Desk", type="table", count=12, color="brown")),
+            features=dict(required=["rooms"], required_objects=["locker","classroom"],
+                          relations=["corridor_access"], placement=dict(desk="in_room", locker="in_corridor")),
+            objective=None),
+    }
+
+
 def run(serve=False):
-    plans = {**examples(), **ordinary()}
+    plans = {**examples(), **ordinary(), **refined()}
 
     async def respond(instructions, prompt, feedback):
         return plans.get(prompt, '{"unsupported":true}')
@@ -85,7 +123,7 @@ def run(serve=False):
         with TestClient(create_app(path, providers)) as client:
             for prompt in plans:
                 events = generate(client, prompt)
-                assert events[-1]["stage"] == "complete"
+                assert events[-1]["stage"] == "complete", (prompt, events[-1])
         model.scenario.reset_mock()
         app = create_app(path, providers)
         if serve:
