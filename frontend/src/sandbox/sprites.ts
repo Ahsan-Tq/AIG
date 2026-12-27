@@ -205,12 +205,15 @@ export const props:Record<string,PropPaint>={
     p.box(snow,-11,-25,5,2)
   },
   'prop.doorway':(p,c)=>{
-    crate(p,0,0,16,35,c)
-    p.poly('#1a26354d',-14,-39,-2,-33,-2,-4,-14,-10)
-    p.poly('#97d7df',-12,-36,-4,-32,-4,-23,-12,-27)
-    p.line(snow,-11,-34,-7,-29)
-    p.box(gold,-6,-17,3,3);p.box(snow,3,-32,8,4)
-    p.box(ink,5,-31,5,2)
+    for(const i of [-15,12]) {
+      p.box(ink,i,-35+i/2,5,36)
+      p.box(c[1],i,-35+i/2,3,35)
+    }
+    p.line(ink,-15,-42,16,-27,6)
+    p.line(c[1],-15,-42,16,-27,4)
+    p.line('#f6d8a6',-15,-43,16,-28)
+    p.box(snow,-5,-39,11,5)
+    p.box(ink,-3,-37,6,2)
   },
   'prop.table':(p,c)=>{
     for(const x of [-14,-2,11]) p.box(ink,x,-16,3,15-Math.abs(x)/2)
@@ -251,11 +254,50 @@ export const props:Record<string,PropPaint>={
   },
 }
 
-export function sprite(asset:string,variant:number,color='neutral') {
+// Compose a shared body, clothing and equipment. Unknown roles keep their base sprite.
+function outfit(p:Pen, items:string[]) {
+  const has=(name:string)=>items.includes(name)
+  const {box,oval,line}=p
+  if(has('backpack')) {
+    box(ink,-15,-23,9,19);box('#a55133',-14,-22,7,16);box('#ea9b54',-14,-16,6,6)
+  }
+  const coat=has('lab_coat')||has('suit')?snow:has('uniform')?'#364577':has('apron')?'#c7dd87':'#e56b36'
+  pilot(p,coat,has('helmet'))
+  if(!has('helmet')&&!has('field_hat')&&!has('straw_hat')){
+    oval('#50362d',0,-31,11,6);box('#2f2632',-10,-30,5,8)
+    box('#ffdaaa',-4,-27,12,2);box(ink,0,-25,2,3);box(ink,6,-25,2,3)
+  }
+  if(has('straw_hat')){
+    oval('#804429',0,-31,17,4);oval('#eac46e',0,-32,17,4)
+    box('#be8137',-9,-39,19,8);box('#f8d889',-8,-40,15,6)
+    box('#7c5832',-9,-34,19,3);box('#7eb145',5,-37,6,3)
+  }
+  if(has('apron')) {
+    box('#34845a',-5,-19,12,12);box('#245935',-3,-13,8,4)
+    box('#f4ca69',-4,-17,2,2);box('#f4ca69',5,-17,2,2)
+  }
+  if(has('spade')) {
+    line(ink,15,-26,12,-5,3);line('#e6ae68',15,-26,12,-5,2)
+    box('#8b5131',12,-27,8,3);p.poly('#dfe9e5',9,-9,17,-9,16,-4,12,0,9,-4)
+    box('#83a6ab',10,-8,2,5)
+  }
+  if(has('uniform')){
+    box('#fff7d7',-4,-18,11,4);box('#b74035',0,-18,3,8);box(gold,5,-12,2,2)
+  }
+  if(has('lab_coat')){
+    box(snow,-6,-18,13,14);box('#33718b',0,-18,3,13);box('#518ca5',4,-15,3,4)
+  }
+  if(has('goggles')){
+    box(ink,-8,-27,18,6);box(aqua,-5,-26,6,3);box('#7bd4ea',3,-26,6,3)
+  }
+}
+
+export function sprite(asset:string,variant:number,color='neutral',kit?:string[]) {
   const ctx=surface(80,80)
   ctx.translate(40,70)
   const p=pen(ctx)
-  if(Object.hasOwn(props,asset)) props[asset](p,finishes[color]??alloy)
+  if(kit?.length && asset!=='agent.spacecraft') outfit(p,kit)
+  else if(Object.hasOwn(props,asset)) props[asset](p,finishes[color]??alloy)
   else if(Object.hasOwn(sprites,asset)) sprites[asset](p,variant)
   else {
     crate(p,0,0,14,18,['#ffaaee','#cc4499','#782756'])

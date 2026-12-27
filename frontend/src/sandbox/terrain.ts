@@ -4,6 +4,18 @@ import type { Layout, World } from './world'
 type Cell = Layout['cells'][number]
 type Material = {style:'ground'|'sea'|'cosmos'|'metal'|'wall'; colors:string[]}
 export const materials:Record<string,Material> = {
+  'tile.outside':{style:'ground',colors:['#00000000']},
+  'tile.shale':{style:'ground',colors:['#807e79','#90918a','#777d78']},
+  'tile.snow':{style:'ground',colors:['#ecf5ed','#c2d2df','#e2e7eb']},
+  'tile.road':{style:'metal',colors:['#575d60','#54565c']},
+  'tile.trail':{style:'ground',colors:['#c49c61','#e2bb71']},
+  'tile.river':{style:'sea',colors:['#2e98ae','#32b6bc']},
+  'tile.sea':{style:'sea',colors:['#266e9b','#237ea6']},
+  'tile.lake':{style:'sea',colors:['#2a8f9d','#2f9aab']},
+  'tile.wood_bridge':{style:'metal',colors:['#b27442']},
+  'tile.stone_bridge':{style:'metal',colors:['#838388']},
+  'tile.partition':{style:'wall',colors:['#cdd3d0','#96b9b6']},
+  'tile.threshold':{style:'metal',colors:['#ad8768']},
   'tile.grass':{style:'ground',colors:['#72aa59','#78ae59','#80b65c','#89bb60','#94c565']},
   'tile.earth':{style:'ground',colors:['#bc9256','#caa35e','#d1aa64']},
   'tile.sand':{style:'ground',colors:['#e6bf77','#eeca84','#f2d28e']},
@@ -31,7 +43,7 @@ function paint(ctx:CanvasRenderingContext2D, cell:Cell, world:World) {
   const metal=style==='wall'||style==='metal'
   const water=style==='sea', space=style==='cosmos'
   const rear= x===0 || y===0
-  const height=style==='wall' ? (rear?28:5) : water?-4:0
+  const height=style==='wall' ? (kind==='partition'?12:rear?28:5) : water?-4:0
   const base=space?6:metal?14:22
   const side=water?['#147992','#185577']:metal?['#405166','#263547']:space?['#252443','#171a32']:['#986440','#684332']
   // Paint both visible faces, including a stratified lip and a shaded base.
@@ -80,6 +92,9 @@ function paint(ctx:CanvasRenderingContext2D, cell:Cell, world:World) {
         }
       } else if(kind==='grating') {
         for(let i=-12;i<=12;i+=4) line('#273648',i-11,i/2+5,i+10,i/2-5,2)
+      } else if(kind==='partition') {
+        line('#f9f7dc',-25,0,0,-12,2)
+        line('#e8e9cb',0,-12,25,0,2)
       } else if(style==='wall') {
         poly('#506079',-22,0,0,-11,22,0,0,11)
         poly('#c8d3d5',-18,0,0,-9,18,0,0,9)
@@ -89,6 +104,14 @@ function paint(ctx:CanvasRenderingContext2D, cell:Cell, world:World) {
         if(rear || x===1 || y===1) poly('#19243850',-32,0,0,-16,32,0,0,16)
       }
     }
+  }
+  if(world.version===3 && world.plan.condition==='abandoned' && style==='metal' && rand()<.34) {
+    // Oxidation and broken seams on neglected metal flooring.
+    for(let i=0;i<28;i++) box(i%2?'#8a482b8a':'#40383299',rand()*21-12,rand()*8-4,1+rand()*6,2)
+    line('#202635',-18,-5,-6,2,2)
+    line('#242f36',-6,2,4,-1,2)
+    line('#2f2a29',4,-1,16,6)
+    line('#9eaa9e',-7,3,2,0)
   }
   if(!metal) {
     const count=space?(kind==='void'?5:42):water?12:45

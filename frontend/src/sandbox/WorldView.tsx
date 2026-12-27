@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, Crosshair, Maximize, Minus, Plus, MapPin, Braces, X } from 'lucide-react'
-import { AGENT, propFor, type Scenario, type World } from './world'
+import { AGENT, level, propFor, type Scenario, type World } from './world'
 import type { Handle } from './scene'
 import './world.css'
 
@@ -18,12 +18,13 @@ function Attributes({world,id,close}:{world:World;id:string;close:()=>void}) {
     <dl>
       <dt>{item?'ID':'Role'}</dt><dd>{item?.id??world.agent.role}</dd>
       <dt>Cell</dt><dd>{x}, {y} · {world.terrain[y][x]}</dd>
+      {!item && !!world.plan.features?.equipment.length && <><dt>Kit</dt><dd>{world.plan.features.equipment.map(pretty).join(', ')}</dd></>}
       {prop && <>
         <dt>Type</dt><dd>{prop.type}</dd>
         <dt>Color</dt><dd>{prop.color}</dd>
         {prop.material!=='unspecified' && <><dt>Material</dt><dd>{prop.material}</dd></>}
       </>}
-      <dt>Elevation</dt><dd>{item?.elevation??world.tiles[world.terrain[y][x]].elevation}</dd>
+      <dt>Elevation</dt><dd>{level(world,x,y)+(item?.elevation??0)}</dd>
       <dt>Sprite</dt><dd>{node.sprite}</dd>
       {item && <>
         <dt>Height</dt><dd>{item.height}</dd>
@@ -71,7 +72,7 @@ export function WorldView({scenario,back,inspector}:{scenario:Scenario;back:()=>
     {debug && inspector(()=>show(false))}
     <div className="world-title">
       <h1>{plan.name}</h1>
-      <p>{plan.objective ? <>◇ {plan.objective.text}</> : 'Open exploration'}</p>
+      <p>{world.agent.role} · {plan.objective ? <>◇ {plan.objective.text}</> : 'Open exploration'}</p>
     </div>
     <div className={'stage setting-'+(plan.site?.enclosure??plan.setting)}>
       <div className="viewport" ref={host} tabIndex={0} role="region"
@@ -98,6 +99,10 @@ export function WorldView({scenario,back,inspector}:{scenario:Scenario;back:()=>
       </div>
     </div>
     {!!missing.length && <p role="alert">Missing artwork · {missing.join(', ')} · pink placeholders shown</p>}
+    {world.version===3 && <p className="mt-3 text-xs text-zinc-400">
+      {plan.features?.required.length ? plan.features.required.map(pretty).join(' · ')+' · ' : ''}
+      Static scene · Inspect the starting layout. Movement and actions are not simulated.
+    </p>}
     {world.version===2 && <p className="mt-3 text-xs text-zinc-400">
       Static scene · Named props share artwork by type. You can inspect objects. Doors, actions and movement are not simulated.
     </p>}

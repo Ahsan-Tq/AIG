@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import {AGENT,arrange,type Point,type World} from './world'
+import {bands} from './landscape'
 import {ground,materials} from './terrain'
 import {sprite,sprites,props} from './sprites'
 import {cameraControls} from './camera'
@@ -59,8 +60,16 @@ function build(scene:Phaser.Scene,host:HTMLElement,world:World,layout:ReturnType
   const {bounds,actors}=layout
   const missing=new Set<string>()
   for(const cell of layout.cells) if(!Object.hasOwn(materials,cell.asset)) missing.add(cell.asset)
-  scene.textures.addCanvas('ground',ground(world,layout))
-  scene.add.image(bounds.left,bounds.top,'ground').setOrigin(0)
+  if(layout.layered) {
+    for(const {row,canvas,left,top} of bands(world,layout)){
+      const key='terrain-'+row
+      scene.textures.addCanvas(key,canvas)
+      scene.add.image(left,top,key).setOrigin(0).setDepth(row*4)
+    }
+  } else {
+    scene.textures.addCanvas('ground',ground(world,layout))
+    scene.add.image(bounds.left,bounds.top,'ground').setOrigin(0)
+  }
   const shadow=surface(56,22)
   const brush=pen(shadow)
   for(let i=0;i<5;i++) brush.oval('#0b162d20',28,11,27-i*3,10-i)
@@ -71,10 +80,10 @@ function build(scene:Phaser.Scene,host:HTMLElement,world:World,layout:ReturnType
     const variant=actor.sprite==='object.tree'?(world.seed+index)%4:0
     const texture=actor.sprite+'-'+variant+'-'+(actor.color??'neutral')
     if(!Object.hasOwn(sprites,actor.sprite) && !Object.hasOwn(props,actor.sprite)) missing.add(actor.sprite)
-    if(!scene.textures.exists(texture)) scene.textures.addCanvas(texture,sprite(actor.sprite,variant,actor.color))
+    if(!scene.textures.exists(texture)) scene.textures.addCanvas(texture,sprite(actor.sprite,variant,actor.color,actor.id===AGENT ? world.plan.features?.equipment : undefined))
     const {x,y}=actor.at
-    if(world.plan.site || world.plan.setting!=='space') scene.add.image(x+3,y,'shade').setDepth(1).setScale(actor.id===AGENT ? .65 : 1)
-    const image=scene.add.image(x,y,texture).setOrigin(.5,70/80).setDepth(10+index)
+    if(world.plan.site || world.plan.setting!=='space') scene.add.image(x+3,y,'shade').setDepth(layout.layered ? actor.row*4+1 : 1).setScale(actor.id===AGENT ? .65 : 1)
+    const image=scene.add.image(x,y,texture).setOrigin(.5,70/80).setDepth(layout.layered ? actor.row*4+2+index/actors.length : 10+index)
     const float=['drift','orbit','rotate'].includes(actor.animation)
     const pulse=['pulse','blink','bubble','ripple'].includes(actor.animation)
     return {actor,image,float,pulse}
@@ -114,8 +123,8 @@ function build(scene:Phaser.Scene,host:HTMLElement,world:World,layout:ReturnType
       image.alpha=covers ? .38 : pulse && !still ? .9+.1*Math.sin(t) : 1
     }
     const a=avatar.actor.at
-    label.setPosition(a.x,a.y-42-5/z).setScale(1/z)
-    marker.clear().fillStyle(0x192329).fillTriangle(a.x-4/z,a.y-42-5/z,a.x+4/z,a.y-42-5/z,a.x,a.y-42)
+    label.setPosition(a.x,a.y-48-5/z).setScale(1/z)
+    marker.clear().fillStyle(0x192329).fillTriangle(a.x-4/z,a.y-48-5/z,a.x+4/z,a.y-48-5/z,a.x,a.y-48)
     if(goal) {
       const {x,y}=goal.image
       const cy=y-47-7/z+(still?0:Math.sin(t)*2)

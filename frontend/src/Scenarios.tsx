@@ -25,6 +25,12 @@ function Inspector({scenario, close}: {scenario: Scenario; close: () => void}) {
       <dt>Environment</dt><dd>{plan.setting}{plan.setting !== world.family && ' · '+world.family} · {plan.condition}</dd>
       <dt>Layout</dt><dd>{plan.width} × {plan.height} · {plan.layout} · seed {world.seed}</dd>
       <dt>Terrain</dt><dd>{Object.entries(world.tiles).map(([name,tile])=>tile.passable?name:name+' (blocked)').join(', ')}</dd>
+      {plan.features && <>
+        <dt>Required</dt><dd>{[...plan.features.required,...plan.features.required_objects].join(', ')||'None'}</dd>
+        <dt>Optional</dt><dd>{plan.features.optional.join(', ')||'None'}</dd>
+        <dt>Spatial checks</dt><dd>{plan.features.relations.map(s=>s.replaceAll('_',' ')).join(', ')||'General placement'}</dd>
+        <dt>Equipment</dt><dd>{plan.features.equipment.map(s=>s.replaceAll('_',' ')).join(', ')||'Default'}</dd>
+      </>}
       <dt>Agent</dt><dd>{plan.role} at {coordinates(world.agent.position)}</dd>
       <dt>Resources</dt><dd>{Object.entries(plan.resources).map(([k,v])=>k+' '+v).join(' · ')}</dd>
       <dt>Objective</dt><dd>{plan.objective ? plan.objective.text+' → '+world.objective_target_id : 'Open-ended'}</dd>
@@ -117,7 +123,7 @@ export function Scenarios({active}: {active:boolean}) {
     <div className="composer">
       <h1>Scenario generator</h1>
       <p id="settings-hint">Describe an indoor or outdoor place, a natural setting or a space scene. Wandering needs no goal.</p>
-      <p>Static preview only. You can inspect props, but doors, movement and actions are not simulated.</p>
+      <p>Static preview. Explore the layout and inspect props. Movement and actions are not simulated.</p>
       <form onSubmit={e=>{ e.preventDefault(); void generate() }}>
         <textarea aria-label="Environment description" aria-describedby="settings-hint" maxLength={1600}
           placeholder="Describe the setting, your role and an optional objective…"

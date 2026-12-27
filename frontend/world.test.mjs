@@ -18,13 +18,15 @@ test('the registry covers every registered component, character and terrain',()=
     assert.ok(materials['tile.'+base] && materials['tile.'+accent])
   }
   for(const world of worlds) for(const tile of Object.values(world.tiles)) assert.ok(materials[tile.asset],tile.asset)
-  assert.deepEqual(worlds.filter(w=>w.version===1).map(w=>w.plan.setting).sort(),['forest','island','laboratory','room','space','spacecraft'])
-  assert.equal(new Set(worlds.map(w=>JSON.stringify(arrange(w).cells))).size,12)
+  assert.ok(worlds.every(w=>w.version===3))
+  for(const kind of ['forest','island','laboratory','room','space','spacecraft'])
+    assert.ok(worlds.some(w=>w.plan.setting===kind))
+  assert.equal(new Set(worlds.map(w=>JSON.stringify(arrange(w).cells))).size,17)
 })
 
 test('hallway props retain names and colors through reopening and placement',()=>{
   const world=worlds.find(w=>w.plan.setting==='school hallway')
-  assert.equal(world.version,2)
+  assert.equal(world.version,3)
   assert.equal(world.plan.objects.classroom.name,'Classroom door')
   const {actors}=arrange(world)
   assert.equal(actors.filter(a=>a.sprite==='prop.storage' && a.color==='blue').length,10)
@@ -41,7 +43,7 @@ for(const world of worlds) test(world.plan.setting+' preserves all coordinates, 
     const a=actors.find(a=>a.id===item.id)
     const {x,y}=item.position
     assert.equal(a.sprite,item.sprite)
-    assert.deepEqual(a.at,{x:32*(x-y),y:16*(x+y)})
+    assert.deepEqual(a.at,{x:32*(x-y),y:16*(x+y)-8*world.geography.heights[y][x]})
     assert.ok(a.at.x>=bounds.left && a.at.x<=bounds.left+bounds.width)
     assert.ok(a.at.y>=bounds.top && a.at.y<=bounds.top+bounds.height)
   }
@@ -69,4 +71,31 @@ test('cursor anchored zoom round trip and bounds',()=>{
   assert.deepEqual(zoomAt(next,.5,pointer,1),view)
   assert.equal(zoomAt(view,0,pointer,1).zoom,.6)
   assert.equal(zoomAt(view,100,pointer,1).zoom,4)
+})
+
+test('terrain projection, crossing and equipment survive SQLite and the API',()=>{
+  const slope=worlds.find(w=>w.plan.role==='gardener')
+  const {cells,layered}=arrange(slope)
+  assert.ok(layered && cells.some(c=>c.kind==='snow') && cells.some(c=>c.kind==='outside'))
+  for(const c of cells) {
+    assert.equal(c.at.y,16*(c.x+c.y)-8*slope.geography.heights[c.y][c.x])
+    assert.ok(c.kind==='outside'||materials[c.asset])
+  }
+  assert.ok(slope.plan.features.equipment.includes('spade'))
+  const forest=worlds.find(w=>w.plan.features.required.includes('bridge'))
+  const deck=arrange(forest).cells.filter(c=>c.kind==='wood_bridge')
+  assert.equal(deck.length,3)
+  assert.equal(deck.filter(c=>forest.geography.river.some(([x,y])=>x===c.x&&y===c.y)).length,1)
+  assert.ok(worlds.find(w=>w.plan.role==='student').geography.rooms.length===4)
+})
+
+test('snapshots without per-cell geography retain the legacy projection',()=>{
+  const plain=structuredClone(worlds.find(w=>w.plan.setting==='room'))
+  delete plain.geography
+  delete plain.plan.features
+  for(const version of [1,2]) {
+    const {cells,layered}=arrange({...plain,version})
+    assert.equal(layered,false)
+    for(const c of cells) assert.deepEqual(c.at,project(c,plain.tiles[c.kind].elevation))
+  }
 })
