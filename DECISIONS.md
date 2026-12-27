@@ -1,18 +1,26 @@
 # AIG decisions
 
+## Phase 3.2 refinement · Validate features against saved geometry
+
+A surface and an aisle could previously satisfy a mountain description with a flat scene. Version 3 separates the proposed scene from its constructed geometry. The configured Groq model describes required and optional features, object keys, placement, relations and equipment. Local English cues restore familiar omissions and reject some incompatible proposals. Unknown vocabulary, failed geometry or missing mandatory objects enter the existing single correction path. The system cannot independently recover every unfamiliar noun or interpret every negation.
+
+Store half-level heights, ordered river and route cells and room bounds in the existing scenario JSON. Keeping the river trace beneath a bridge allows checking both its continuity and the visible deck. Use a seeded generator and four-neighbor grid checks for reproducible placement. A connection around a river source keeps both banks in the same floor graph. Validate connected ground and access to props after placement. These checks establish structural connectivity only. There is no physical model of traversable slopes.
+
+Phaser bakes elevated maps into diagonal strips so the next ridge can cover earlier sprites. A flat interior still uses one ground canvas. The renderer derives textures and role equipment from local allowlists. The character and deck reserve foreground cells during placement. Large sprites may still obstruct other objects. Versions 1 and 2 read their stored layouts without generating geography or rewriting SQLite records.
+
 ## Composed places and named objects
 
 The original validator required a preset key, matching keywords and integer counts of recognized objects. A hallway with lockers failed both the place and object checks. Version 2 keeps the six presets and permits a site assembled from a supported enclosure and surface. The setting label must occur in the prompt. It selects no code, CSS, sprite path or mechanic. Lighting or weather and terrain accents come from the enclosure and surface registries.
 
 The plan stores one descriptor per named prop key. For example, `"locker":{"name":"Locker","type":"storage","count":10,"color":"blue","material":"metal"}` produces ten separate IDs. All ten use the registered storage painter and the same validated attributes. A type determines the allowed interaction descriptors and height. The renderer uses color for texture selection. Material is descriptive. To add another shape, extend `PROPS` and the frontend `props` painters together, then extend the fixture and coverage checks.
 
-Integer counts keep their original meaning for registered components. A site or named prop selects snapshot version 2. Version 1 retains its original fields and placement algorithm. Both versions use the same SQLite table and revalidate on read. Changing a type's semantics in a later release will require compatibility handling.
+Integer counts keep their original meaning for registered components. In legacy saves, a site or named prop selects snapshot version 2. Version 1 retains its original fields and placement algorithm. Both versions use the same SQLite table and revalidate on read. Changing a type's semantics in a later release will require compatibility handling.
 
 ## Phase 3.2 · Treat rendering as a read-only projection
 
 Use a lazy Phaser 3.90 Canvas scene embedded in React. Phaser handles rendering. React owns navigation, the accessible object list, resource quantities and the debug specification. The viewer receives a validated world as a prop. It has no provider, database or action interface. The backend retains authority over every cell and object.
 
-Bake terrain once per world so that a zoom change draws a single continuous surface. Separate sprite instances retain their IDs, anchors and depth. Replace individual material definitions in `terrain.ts` or painters in `sprites.ts` by their existing keys. Sprite textures use an 80 × 80 canvas with a foot anchor at (40, 70). New art can preserve the anchor without changing generation. Unmapped tiles and sprites display in pink with their missing keys listed.
+Bake terrain once per world and reuse its textures during zoom. Separate sprite instances retain their IDs, anchors and depth. Replace individual material definitions in `terrain.ts` or painters in `sprites.ts` by their existing keys. Sprite textures use an 80 × 80 canvas with a foot anchor at (40, 70). New art can preserve the anchor without changing generation. Unmapped tiles and sprites display in pink with their missing keys listed.
 
 The camera uses viewport dimensions and projected bounds. A ResizeObserver follows the host. On unmount React aborts input listeners, disconnects the observer and requests Phaser destruction. The next mount waits for Phaser's destruction event. The large game library loads only when opening a world. This trades a larger first viewer load for keeping Phaser outside the initial Research bundle.
 

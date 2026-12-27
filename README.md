@@ -10,6 +10,10 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 
 Open **Sandbox**, describe a setting and role in English and choose **Generate Environment**. Try “You are a scientist piloting a spacecraft near a black hole. Your objective is to escape.” For open exploration, try “You are a student in a school hallway with lockers and classrooms, and you are just wandering.”
 
+Try “You are a gardener walking down a mountain through which a river flows.” Open **Specification** to compare required features, optional scenery, equipment and spatial checks with the saved map. For a crossing, try “An explorer crossing a forest using a wooden bridge over a river.”
+
+New version 3 worlds store elevation per cell. The builder can combine one landform (mountain, hill or valley), one water body (river, lake or coast) and one road or trail. A river can cross high ground. Wood and stone bridges require a river and a route. Downhill paths and bridge crossings currently use separate layouts. Islands have their own shoreline. Multiple rivers, shoreline-following roads, tunnels and waterfalls are outside this vocabulary. Some constrained or crowded layouts can fail validation. The server requests at most one correction before rejecting an invalid plan.
+
 The place name can come directly from the prompt. AIG combines an indoor or outdoor space with surfaces, conditions, a layout and named props. It can also use the six original presets.
 
 | Family | Settings | Example components |
@@ -20,7 +24,7 @@ The place name can come directly from the prompt. AIG combines an indoor or outd
 | Composed indoors | School hallway, house, pottery studio | Lockers, classroom doors, furniture, urns |
 | Composed outdoors | Street, park, flea market | Parked cars, benches, signs, stalls |
 
-Use one clearly named place and at most one simple goal. No objective is needed. For a hallway, the aisle layout keeps the center clear and puts fixtures along the long sides. A classroom can be represented by its doorway. Separate interiors, walking, traffic, conversations and other live mechanics are outside this static viewer. You can inspect a named prop, but its artwork is shared by type. For example, a ceramic urn uses a generic object icon. Its material is listed in the inspector.
+Use one clearly named place and at most one simple goal. No objective is needed. For a hallway, the aisle layout keeps the center clear and puts fixtures along the long sides. Connected interiors support up to six rooms on one floor with open thresholds to a central corridor. Buildings outdoors share a structure sprite. There is no travel between scenes, walking, traffic or conversation. You can inspect a named prop, but its artwork is shared by type. For example, a ceramic urn uses a generic object icon. Its material is listed in the inspector.
 
 The progress line reports backend events. A successful save opens a Phaser view of that exact snapshot. Choose any **Saved scenarios** entry to reopen it without sending another prompt. AIG starts at the recorded cell. The gold diamond marks an objective target when one exists.
 
@@ -28,7 +32,7 @@ The progress line reports backend events. A successful save opens a Phaser view 
 - Click an object or use **Inspect** to locate it, even behind a taller sprite. Inspect shows its saved ID, cell, hazard flags and declared interaction. Use the pin button to locate the objective. Escape clears selection.
 - **Specification** opens the original inspector. Expand **Objects and rules** or **World specification · JSON** for details. **Scenario generator** returns to the prompt and saved list.
 
-This view shows initial conditions. AIG stays at its spawn and interactions have no gameplay effect. Pink placeholders identify missing artwork. When updating, install dependencies with `npm.cmd ci --prefix frontend`, build again, restart the backend and reload the page. Older version 1 saves open directly alongside version 2 compositions.
+This view shows initial conditions. AIG stays at its spawn and interactions have no gameplay effect. Pink placeholders identify missing artwork. When updating, install dependencies with `npm.cmd ci --prefix frontend`, build again, restart the backend and reload the page. Version 1 and 2 saves retain their original layouts. Submit their descriptions again to create separate version 3 scenes with terrain and equipment.
 
 Generation sends up to 1,600 characters to the configured language model (Groq GPT-OSS 120B by default). It requires only `LLM_API_KEY` and may use one extra call to correct an invalid plan. Keep sensitive information out of prompts. SQLite stores the description and validated specification locally, separate from research memory. **Saved scenarios** reopens the original version offline. Generating again may produce a different plan and creates a new record on success.
 
@@ -137,7 +141,7 @@ Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpo
 
 Use Node 24 for the frontend tests below. For optional local diagnostics, build the frontend and run `node frontend/check-rendering.mjs`. Open [the fallback check](http://127.0.0.1:8010/no-webgl.html) and select Knowledge. Expect the 2D map. Open [the timing check](http://127.0.0.1:8010/frame-check.html), select Knowledge and click a domain. The footer measures intervals between render submissions during movement. Rebuild to remove the diagnostic pages before distributing the app.
 
-For the compositional Sandbox, **206 backend tests and 25 frontend tests passed, 0 failed**. The production build succeeded with a size warning for the lazy Phaser chunk. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
+For the Phase 3.2 refinement, **240 backend tests and 32 frontend tests passed, 0 failed**. The production build succeeded with a size warning for the lazy Phaser chunk. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
@@ -164,7 +168,7 @@ To verify in a browser without spending provider quota, use a question already i
 
 ### Sandbox checks without provider quota
 
-After building the frontend, run the following in PowerShell from the repository root. The last command starts a separate test server with 12 saved scenarios in temporary SQLite.
+After building the frontend, run the following in PowerShell from the repository root. The last command starts a separate test server with 17 saved scenarios in temporary SQLite.
 
 ```powershell
 $env:PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
@@ -172,9 +176,9 @@ node --test frontend/constellation.test.mjs frontend/navigation.test.mjs fronten
 & $env:PYTHON -m backend.tests.render_fixtures --serve
 ```
 
-Open [the isolated library](http://127.0.0.1:8019/), choose **Sandbox** and select each saved scenario. Compare a sprite's position and interaction with **Specification**. Switch back to the generator, keep the saved prompt and generate again to test automatic opening. This test server accepts only its 12 fixture prompts and discards its library when stopped with Ctrl+C.
+Open [the isolated library](http://127.0.0.1:8019/), choose **Sandbox** and select each saved scenario. Compare a sprite's position and interaction with **Specification**. Switch back to the generator, keep the saved prompt and generate again to test automatic opening. This test server accepts only its 17 fixture prompts and discards its library when stopped with Ctrl+C.
 
-Run `.\.venv\Scripts\python.exe -m pytest -q backend/tests/test_scenarios.py backend/tests/test_composition.py` in PowerShell for 66 isolated cases. If a scenario is already saved, use the offline test instance above. Open it from **Sandbox → Saved scenarios**, compare the seed and target after reloading, and confirm that an attempt to generate reports the missing key.
+Run `.\.venv\Scripts\python.exe -m pytest -q backend/tests/test_scenarios.py backend/tests/test_composition.py backend/tests/test_geography.py` in PowerShell to exercise both legacy and current scenarios. If a scenario is already saved, use the offline test instance above. Open it from **Sandbox → Saved scenarios**, compare the seed and target after reloading, and confirm that an attempt to generate reports the missing key.
 
 ### Graph checks without provider quota
 
@@ -209,6 +213,9 @@ The first command runs the isolated graph regression cases. The second reads the
 | File | Responsibility |
 | --- | --- |
 | [backend/scenario_registry.py](backend/scenario_registry.py) | Supported settings, terrain, objects and interaction effects |
+| [backend/intent.py](backend/intent.py) | Structured scene requirements, supported relations and explicit prompt checks |
+| [backend/geography.py](backend/geography.py) | Heightmaps, connected waterways and paths, room plans, placement and geometry checks |
+| [frontend/src/sandbox/landscape.ts](frontend/src/sandbox/landscape.ts) | Sloped tiles, banks, crossing materials and layered terrain |
 | [backend/scenarios.py](backend/scenarios.py) | Plan validation, seeded construction, structural checks and progress |
 | [frontend/src/sandbox/WorldView.tsx](frontend/src/sandbox/WorldView.tsx) | Camera controls, read-only selection and viewer lifecycle |
 | [frontend/src/sandbox/scene.ts](frontend/src/sandbox/scene.ts) | Phaser scene assembly, sprite picking, object layers and markers |

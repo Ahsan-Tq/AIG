@@ -1,5 +1,13 @@
 # AI assistance and evaluation
 
+## Phase 3.2 refinement
+
+Codex extended the existing Groq prompt and Pydantic plan, wrote the seeded terrain builder and spatial checks, refined local Phaser graphics and added regression fixtures. Runtime model output stays untrusted. Only Python constructs the geometry. No new model, external image service or visual reference search was used.
+
+The 240 Python and 32 Node tests used mocked external providers. A separate sweep constructed 360 worlds across three landforms, eight feature combinations and 15 seeds. It exposed a lost riverbank and an overly narrow valley check. Both were corrected and the sweep repeated. Six existing SQLite scenarios matched their original JSON under read-only validation.
+
+Browser screenshots used the production build with the five requested descriptions, supplied model responses, real generation and temporary SQLite. Inspection caught a locker hiding the student and tree canopies masking a bridge. Both views were checked again after reserving foreground cells. These checks do not establish how often live Groq recognizes every feature.
+
 ## Compositional Sandbox
 
 Codex diagnosed the keyword and component restrictions, revised the model instructions, added site and prop validation, extended the local Phaser artwork and tested both snapshot versions. The runtime still uses the configured language model for interpretation. No model training or new service was added.

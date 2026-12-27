@@ -2,6 +2,12 @@
 
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
+## Phase 3.2 refinement · Terrain and spatial constraints
+
+- Added version 3 scenario snapshots with explicit requirements, equipment, elevation, water and route geometry, room bounds and checked object placement. Preserved version 1 and 2 readers.
+- Added layered isometric slopes, exposed faces, riverbanks, wood and stone crossings, connected rooms, weathered lab floors and modular role accessories. The inspector shows the features and spatial checks.
+- Verified the five requested scenes using mocked Groq plans and the production Phaser viewer. The build passed along with 240 Python and 32 Node tests. No live model requests or simulation behavior were added.
+
 ## Compositional Sandbox
 
 - [82713bc](https://github.com/Ahsan-Tq/AIG/commit/82713bc) added composed indoor and outdoor sites, named props with checked attributes, an aisle layout and version 2 validation alongside the original reader.

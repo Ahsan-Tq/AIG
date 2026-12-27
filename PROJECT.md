@@ -23,7 +23,7 @@ AIG extracts explicit subject–predicate–object claims from cited evidence. S
 
 ## Sandbox boundary
 
-Sandbox turns descriptions into validated, saved world specifications. A language model proposes a constrained plan and Python constructs the grid and interaction rules. The builder supports six presets and composes ordinary places from indoor or outdoor surfaces, layouts and typed props. Reopening a scenario reads the original snapshot. Phaser draws the stored grid, agent, objects and target as an inspectable isometric scene. The agent stays at its starting position and takes no actions. See the [roadmap](ROADMAP.md) for planned simulation work.
+Sandbox turns descriptions into validated, saved world specifications. A language model proposes a constrained plan and Python constructs the grid and interaction rules. The builder supports six presets and composes ordinary places from indoor or outdoor surfaces, layouts and typed props. New worlds persist a heightmap, routes, watercourses and room boundaries where applicable. Local checks compare these layers with the requested features and spatial relations before a save. Reopening a scenario reads the original snapshot. Phaser draws the stored grid, agent, objects and target as an inspectable isometric scene. The agent stays at its starting position and takes no actions. See the [roadmap](ROADMAP.md) for planned simulation work.
 
 ## Demonstration target
 

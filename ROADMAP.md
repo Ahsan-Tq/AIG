@@ -18,8 +18,9 @@ The original seven-day project plan is organized here by milestone. A completed 
 | Phase 3.1 — Scenario generation | Groq plans, validated seeded grids, reusable components, streamed progress and a saved-world inspector | 35 scenario cases across six settings and browser checks of generation, reopening and rejection |
 | Phase 3.2 — Isometric world viewer | Phaser displays the saved grid, spawn, objects and objective. Pan, zoom, fit and inspect without simulation. | Nine renderer tests with reopened SQLite worlds, six settings in the browser, responsive inspection and repeated scene changes |
 | Compositional Sandbox | Combine named locations, terrain, generic props and aisle placement. Preserve existing worlds. | 31 composition tests, 12 reopened renderer fixtures and a browser exercise using a school hallway and five other everyday locations |
+| Phase 3.2 refinement | Check requested features against seeded terrain, waterways, crossings, multi-room plans and role equipment. Preserve earlier saves. | Five browser captures, 17 reopened renderer fixtures, geometry corruption tests and a 360-world seed sweep |
 
-The latest review ran 206 backend tests and 25 frontend tests with no failures and a successful production build. Search and generation used test doubles. See the [changelog](CHANGELOG.md) and [AI concepts](AI_CONCEPTS.md) for implementation details and limits.
+The latest review ran 240 backend tests and 32 frontend tests with no failures and a successful production build. Search and generation used test doubles. See the [changelog](CHANGELOG.md) and [AI concepts](AI_CONCEPTS.md) for implementation details and limits.
 
 ## Planned
 
