@@ -2,6 +2,12 @@
 
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
+## Scenario generation reliability
+
+- Added local recognition for more conversational descriptions, compatible spelling variants and open exploration. Added deterministic repair of model plans and safe validation errors.
+- Added village lanes, central wells, windows and palm trees. Unsupported live mechanics can offer an editable static description.
+- Verified five consecutive offline scenarios and kept provider-path regression coverage independent of the local parser.
+
 ## Free-tier quota handling
 
 - Shared model cooldowns across Research and Sandbox, rejected concurrent duplicate prompts and added a cancellable countdown for short waits.

@@ -1,5 +1,9 @@
 # AI assistance and evaluation
 
+## Scenario repair and offline generation
+
+Codex added proposal normalization, improved local parsing, safe diagnostics and procedural sprites. The five prompts in [test_repair.py](backend/tests/test_repair.py) ran consecutively without credentials in a temporary SQLite library. All five were inspected in the production Phaser viewer, including the central well and school fixtures. The unsupported-action suggestion was checked without auto-submission. Provider-specific tests use mocks so live Groq accuracy and JSON mode availability remain unverified.
+
 ## Groq quota handling
 
 Codex added the shared quota manager, cancellation, cache lookup and local variations. The scenario instructions shrank from 6,878 to 6,196 characters. Groq GPT-OSS scenario requests use low reasoning effort and a 2,048 completion-token cap (previously 3,000). Research settings are unchanged. Mocked responses validate payloads, geometry, cooldowns and concurrency. Browser checks used a temporary library. No live provider calls measured token savings, truncation rates or model accuracy.

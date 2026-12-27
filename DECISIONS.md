@@ -1,5 +1,13 @@
 # AIG decisions
 
+## Repair the proposal before validating the world
+
+The strict snapshot reader also used to receive raw model plans. Missing defaults, extra model coordinates, display names used as references and common synonyms could reject a viable scene before the builder ran. The generic final error obscured the reason. The local downhill grammar also required text after the river.
+
+Keep saved snapshots on their existing validation path. For new prompts, use a full-match local grammar where available. Otherwise request a JSON object and normalize the proposal with `backend/repair.py`. Normalize compatible types, fill defaults, reject collisions and let the deterministic builder assign positions. Preserve object labels and resolve only unique bindings. One model correction remains available. Diagnostics use local messages and schema fields. Unsupported requests can yield an editable suggestion without a save.
+
+Village lanes are one-cell strips around a central block. Reserve them during placement, keep the central well clear of the spawn, and verify both lane and placement constraints. Windows, wells and palms reuse the existing sprite registry. No simulation rules or pathfinding were added.
+
 ## Shared Groq quota and scenario reuse
 
 One ChatCompletions instance owns a lock and a monotonic cooldown. Check remaining tokens against an approximate input length plus 256 tokens before sending. Use the longest relevant reset and retry delay. With no usable timing, suppress immediate requests for 60 seconds or 24 hours for explicit daily exhaustion. Never loop on 429. Sandbox may wait once, independently of the existing invalid-plan correction. Cancellation aborts the stream. No credentials, response bodies or quota state are stored in SQLite.

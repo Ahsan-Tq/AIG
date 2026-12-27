@@ -36,6 +36,12 @@ This view shows initial conditions. AIG stays at its spawn and interactions have
 
 For other descriptions, generation sends up to 1,600 characters to the configured language model (Groq GPT-OSS 120B by default). It requires only `LLM_API_KEY` and may use one extra call to correct an invalid plan. Keep sensitive information out of prompts. SQLite stores the description and validated specification locally, separate from research memory. **Saved scenarios** reopens the original version offline. Resubmitting an identical trimmed prompt reopens its latest valid version 3 snapshot. Open a saved version 3 scene and go back to **Scenario generator** for **Vary layout locally**. This regenerates geometry with a fresh seed, validates it and saves a separate record. Fixed layouts may look similar. Legacy worlds remain accessible by ID.
 
+### How Sandbox handles descriptions
+
+AIG tries a bounded English parser before spending model quota. It recognizes school hallways with fixtures, downhill river walks, desert villages with narrow streets and a central well, abandoned laboratory exploration and piloting near a black hole. Try “You are a traveller exploring a small desert village containing sandstone houses, narrow streets, palm trees and a water well at its centre.” The local parser uses a small spelling and synonym list. Unmatched details send the whole request to the configured model.
+
+Groq GPT-OSS requests JSON object output. AIG repairs common formatting and naming errors, then checks both the proposed plan and the built world. Python assigns coordinates. Unknown interactive behavior, conflicting references and missing required components can still prevent saving. For recognizable unsupported requests, **Use this description** copies a simplified suggestion for editing. Only **Generate Environment** submits it. Scene previews remain static.
+
 ### Free-tier limits
 
 Research, graph extraction and Sandbox share a serialized model adapter per backend process. It tracks remaining requests and tokens, reset durations and Retry-After. Short known cooldowns (up to 60 seconds) allow one cancellable Sandbox wait. Cancel keeps the description. Daily exhaustion, unknown timing and longer waits return an error without an automatic retry. Research reports the cooldown immediately. A simultaneous duplicate receives HTTP 409. The cache and local variations work without a key.
@@ -147,7 +153,7 @@ Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpo
 
 Use Node 24 for the frontend tests below. For optional local diagnostics, build the frontend and run `node frontend/check-rendering.mjs`. Open [the fallback check](http://127.0.0.1:8010/no-webgl.html) and select Knowledge. Expect the 2D map. Open [the timing check](http://127.0.0.1:8010/frame-check.html), select Knowledge and click a domain. The footer measures intervals between render submissions during movement. Rebuild to remove the diagnostic pages before distributing the app.
 
-For the quota update, **251 backend tests and 32 frontend tests passed, 0 failed**. The production build succeeded with a size warning for the lazy Phaser chunk. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
+For the scenario repair update, **259 backend tests and 32 frontend tests passed, 0 failed**. The production build succeeded with a size warning for the lazy Phaser chunk. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
@@ -219,6 +225,7 @@ The first command runs the isolated graph regression cases. The second reads the
 | File | Responsibility |
 | --- | --- |
 | [backend/scenario_registry.py](backend/scenario_registry.py) | Supported settings, terrain, objects and interaction effects |
+| [backend/repair.py](backend/repair.py) | Normalize new proposals and resolve unambiguous object references before strict validation |
 | [backend/intent.py](backend/intent.py) | Structured scene requirements, supported relations and explicit prompt checks |
 | [backend/geography.py](backend/geography.py) | Heightmaps, connected waterways and paths, room plans, placement and geometry checks |
 | [frontend/src/sandbox/landscape.ts](frontend/src/sandbox/landscape.ts) | Sloped tiles, banks, crossing materials and layered terrain |
