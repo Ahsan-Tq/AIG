@@ -16,8 +16,9 @@ The original seven-day project plan is organized here by milestone. A completed 
 | Graph synchronization and navigation | Cited topic mentions, automatic local reconciliation, recovery controls and reversible camera navigation | Seven synchronization cases, four camera and breadcrumb tests, two-tab browser check and SQLite comparison after migration |
 | Phase 3.0 — Clean Sandbox foundation | Empty workspace under the existing navigation, with the earlier experiment archived in Git | Verified empty tab, research recall, graph display and SQLite preservation |
 | Phase 3.1 — Scenario generation | Groq plans, validated seeded grids, reusable components, streamed progress and a saved-world inspector | 35 scenario cases across six settings and browser checks of generation, reopening and rejection |
+| Phase 3.2 — Isometric world viewer | Phaser displays the saved grid, spawn, objects and objective. Pan, zoom, fit and inspect without simulation. | Nine renderer tests with reopened SQLite worlds, six settings in the browser, responsive inspection and repeated scene changes |
 
-The latest review ran 175 backend tests and nine frontend tests with no failures and a successful production build. Search and generation used test doubles. See the [changelog](CHANGELOG.md) and [AI concepts](AI_CONCEPTS.md) for implementation details and limits.
+The latest review ran 175 backend tests and 18 frontend tests with no failures and a successful production build. Search and generation used test doubles. See the [changelog](CHANGELOG.md) and [AI concepts](AI_CONCEPTS.md) for implementation details and limits.
 
 ## Planned
 
@@ -32,7 +33,6 @@ The visual direction is refined 2.5D isometric pixel art within AIG's monochroma
 
 | Phase | Scope | Acceptance check |
 | --- | --- | --- |
-| 3.2 | 2.5D isometric environment construction | Render terrain and objects from a saved Phase 3.1 specification and verify spatial consistency and collisions. |
 | 3.3 | Agent perception | Expose only observations available through the agent's sensors. Test hidden and newly visible objects. |
 | 3.4 | Autonomous decision-making and knowledge retrieval | Choose feasible actions and trace how recalled evidence and observations influenced each choice. |
 | 3.5 | Live observation telemetry | Show actions, state changes and outcomes that can be checked against recorded events. |

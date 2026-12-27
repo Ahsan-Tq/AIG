@@ -2,6 +2,12 @@
 
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
+## Phase 3.2 · Scenario rendering and world construction
+
+- [3ed02e9](https://github.com/Ahsan-Tq/AIG/commit/3ed02e9) added a lazy Phaser renderer with original tile and sprite registries, isometric placement, depth ordering, condition effects and saved-world tests.
+- [14d3459](https://github.com/Ahsan-Tq/AIG/commit/14d3459) connected generated and reopened scenarios to the viewer. Added camera controls, object inspection, an objective locator and a secondary debug inspector.
+- The production build succeeded. All 175 backend and 18 frontend tests passed. Browser verification used six isolated worlds. No changes to research, memory, graph storage or the version 1 scenario schema.
+
 ## Phase 3.1 · Scenario generation engine
 
 - [5a424bd](https://github.com/Ahsan-Tq/AIG/commit/5a424bd) added Groq plan interpretation, a reusable component registry, Pydantic validation, seeded construction, SQLite snapshots and generation and retrieval endpoints. Invalid plans get at most one correction.

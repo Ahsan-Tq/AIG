@@ -1,5 +1,13 @@
 # AIG decisions
 
+## Phase 3.2 · Treat rendering as a read-only projection
+
+Use a lazy Phaser 3.90 Canvas scene embedded in React. Phaser handles rendering. React owns navigation, the accessible object list, resource quantities and the debug specification. The viewer receives a validated world as a prop. It has no provider, database or action interface. The backend retains authority over every cell and object.
+
+Bake terrain once per world so that a zoom change draws a single continuous surface. Separate sprite instances retain their IDs, anchors and depth. Replace individual material definitions in `terrain.ts` or painters in `sprites.ts` by their existing keys. Sprite textures use an 80 × 80 canvas with a foot anchor at (40, 70). New art can preserve the anchor without changing generation. Unmapped tiles and sprites display in pink with their missing keys listed.
+
+The camera uses viewport dimensions and projected bounds. A ResizeObserver follows the host. On unmount React aborts input listeners, disconnects the observer and requests Phaser destruction. The next mount waits for Phaser's destruction event. The large game library loads only when opening a world. This trades a larger first viewer load for keeping Phaser outside the initial Research bundle.
+
 ## Phase 3.1 · Separate interpretation from construction
 
 Groq receives a description and a bounded vocabulary. The response selects components, counts, resources and a layout. Python owns positions, identifiers, collision checks, consequences and asset names. This keeps the model response short and limits its authority. The application parses data only. It permits one new plan after validation failure. An explicit unsupported response or provider failure ends the request immediately.

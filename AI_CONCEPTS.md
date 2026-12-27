@@ -1,6 +1,18 @@
 # AI concepts in AIG
 
-AIG learns by saving answers and their evidence in SQLite. Its model weights stay fixed. This guide describes the code through Phase 3.1. The examples use the default similarity threshold of 0.55.
+AIG learns by saving answers and their evidence in SQLite. Its model weights stay fixed. This guide describes the code through Phase 3.2. The examples use the default similarity threshold of 0.55.
+
+## Phase 3.2 · Visualizing an environmental representation
+
+The model interprets a prompt in Phase 3.1. Python constructs and validates a world. Rendering that world uses deterministic graphics algorithms. No new AI algorithm, training, perception or policy runs in the viewer.
+
+| Technique | Implementation | Check and limit |
+| --- | --- | --- |
+| Isometric projection maps grid coordinates to a fixed perspective. | [world.ts](frontend/src/sandbox/world.ts) places a cell at screen coordinates `32(x−y)` and `16(x+y−elevation)`. `arrange` orders sprites by diagonal, elevation and ID. | Reopened fixtures check every object and spawn. A synthetic test checks elevated projection and tie breaking. Version 1 uses flat elevations. Wall cutaways and exposed soil are visual details. |
+| Procedural drawing builds consistent art from reusable materials. | [terrain.ts](frontend/src/sandbox/terrain.ts) paints the stored terrain using seeded texture details. [sprites.ts](frontend/src/sandbox/sprites.ts) maps sprite IDs to local artwork. [effects.ts](frontend/src/sandbox/effects.ts) draws condition overlays. | Registry coverage includes the 17 current object kinds and four agent sprites. Texture variation and ambient motion never add objects or change world state. |
+| Scene inspection connects a visible mark to a saved state record. | [scene.ts](frontend/src/sandbox/scene.ts) checks the frontmost opaque sprite pixel before testing the ground footprint. [WorldView.tsx](frontend/src/sandbox/WorldView.tsx) joins the selected ID to its declared rule. | Browser checks selected a forest tree and the laboratory target. A dense cluster can obscure an object. The object list provides direct access. Inspection never executes an action. |
+
+The [renderer tests](frontend/world.test.mjs) load six snapshots from the [mocked fixture builder](backend/tests/render_fixtures.py). The tests examine the scene data and camera math. Visual appearance and switching were checked separately in a browser.
 
 ## Phase 3.1 · Representing a possible world
 

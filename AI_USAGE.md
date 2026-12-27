@@ -1,5 +1,13 @@
 # AI assistance and evaluation
 
+## Phase 3.2 rendering
+
+Codex implemented the Phaser viewer and original pixel drawing routines from the written brief. The supplied attachment contained text only. No game art was imported. The renderer performs no model calls. The test helper uses mocked plan responses with real Python construction, validation, temporary SQLite persistence and reopening.
+
+All 175 Python tests and 18 Node tests passed. Vite built the frontend with a lazy chunk size warning. Browser checks covered six stored settings, automatic opening after mocked generation, pan, zoom, fit, direct selection, objective focus, raw inspection and narrow-screen layout. Twelve successive switches showed zero canvases in the generator and one in each loaded viewer with no browser warnings or errors. This checks lifecycle behavior without measuring long-term heap usage.
+
+The local application still recalled a saved answer with citations and displayed 22 concepts and 11 relationships. No live generation, web search or paid service was used for this verification.
+
 ## Phase 3.1 scenario generation
 
 Codex implemented the registry, schema, builder, storage, UI and regression tests. At runtime the configured Groq model interprets descriptions as compact plans. AIG executes only its own construction and validation code. No model was trained. Critically review the role, conditions, requested objects and goal in the inspector since structural validation cannot prove a faithful interpretation.
