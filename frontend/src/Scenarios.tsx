@@ -1,28 +1,14 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Check, ChevronRight, History, Layers, LoaderCircle, X } from 'lucide-react'
 import { get, readEvents } from './api'
+import { WorldView } from './sandbox/WorldView'
+import type { Scenario, Point } from './sandbox/world'
 import './scenarios.css'
 
 type Saved = { id: number; name: string; setting: string; created_at: string }
-type Position = { x: number; y: number }
-type Specification = {
-  seed: number
-  family: string
-  plan: {
-    name: string; setting: string; width: number; height: number; layout: string
-    condition: string; role: string; resources: Record<string, number>
-    objective: {text: string; action: string; target: string} | null
-  }
-  agent: {position: Position}
-  tiles: Record<string, {passable: boolean}>
-  objects: {id: string; position: Position; hazard: boolean}[]
-  rules: {interaction: string; consequence: string; resource: string | null; amount: number}[]
-  objective_target_id: string | null
-}
-type Scenario = { id: number; prompt: string; world: Specification }
 type Update = {stage: string; message: string; scenario?: Scenario}
 
-function coordinates({x,y}: Position) {
+function coordinates({x,y}: Point) {
   return '(' + x + ', ' + y + ')'
 }
 
@@ -124,6 +110,9 @@ export function Scenarios({active}: {active:boolean}) {
   }
 
   if (!active) return null
+  if (current) return <WorldView key={current.id} scenario={current}
+    back={()=>{ setCurrent(undefined);setLatest(undefined) }}
+    inspector={close=><Inspector scenario={current} close={close}/>}/>
   return <section className="scenario" aria-label="Sandbox">
     <div className="composer">
       <h1>Scenario generator</h1>
@@ -149,14 +138,13 @@ export function Scenarios({active}: {active:boolean}) {
         {!busy && !error && latest?.stage==='complete' && <><Check size={15}/>{latest.message}</>}
       </div>
       {error && <p className="warning" role="alert">{error}</p>}
-      {current && <Inspector key={current.id} scenario={current} close={()=>{setCurrent(undefined);setLatest(undefined)}}/>}
     </div>
     <aside aria-label="Saved scenarios">
       <h2 className="card-title"><History/>Saved scenarios</h2>
       {listError ? <button className="back" onClick={()=>refresh(n=>n+1)}>Retry loading scenarios</button>
         : !library ? <p>Loading…</p> : !library.length ? <p>No saved scenarios yet.</p> :
         library.map(row=><button key={row.id} className="row saved-plan" disabled={busy}
-          aria-current={row.id===current?.id} onClick={()=>open(row.id)}>
+          onClick={()=>open(row.id)}>
           <span>{row.name}<small>{row.setting} · #{row.id}</small></span><ChevronRight size={15}/>
         </button>)}
     </aside>

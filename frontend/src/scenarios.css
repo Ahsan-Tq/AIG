@@ -20,7 +20,6 @@
 .scenario aside h2 { margin-bottom:20px; }
 .scenario .saved-plan { width:100%; text-align:left; padding:14px 0; border-top:1px solid var(--line); font-size:13px; }
 .saved-plan small { display:block; color:#aaa; margin-top:4px; }
-.saved-plan[aria-current=true] span { text-decoration:underline; text-underline-offset:4px; }
 .generation { display:flex; align-items:center; gap:9px; font-size:12px; color:#c5c5c1; margin:14px 0; }
 .spec { border-top:1px solid var(--line); margin-top:22px; padding-top:19px; }
 .spec h3 { margin:16px 0; font-size:20px; }
