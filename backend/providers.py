@@ -36,6 +36,7 @@ def parse_claims(raw):
 class LanguageModel(Protocol):
     async def explain(self, question: str, sources: list[Source], *, draft: str | None = None) -> str | Explanation: ...
     async def extract(self, evidence: list[dict]) -> list | None: ...
+    async def scenario(self, instructions: str, prompt: str, feedback: str | None) -> str: ...
 
 
 async def post(url, key, body, label):
@@ -147,9 +148,17 @@ class ChatCompletions:
     async def extract(self, evidence):
         return parse_claims(await self._complete(EXTRACTION, {"evidence": evidence}))
 
-    async def _complete(self, instructions, payload):
+    async def scenario(self, instructions, prompt, feedback):
+        payload = {"description": prompt}
+        if feedback:
+            payload["correction"] = feedback
+            instructions += "\nRegenerate the complete JSON using the original description and correction."
+        return await self._complete(instructions, payload, max_completion_tokens=3000)
+
+    async def _complete(self, instructions, payload, **options):
         data = await post(self.url, self.key, {
             "model": self.model,
+            **options,
             "messages": [
                 {"role": "system", "content": instructions},
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},

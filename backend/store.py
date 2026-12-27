@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import unicodedata
 from contextlib import closing
@@ -43,6 +44,14 @@ class Store:
             # executescript implicitly commits an open transaction. Keep schema and
             # consolidation in a single transaction so a failed migration rolls back.
             schema = """
+                CREATE TABLE IF NOT EXISTS scenarios (
+                    id INTEGER PRIMARY KEY,
+                    prompt TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    setting TEXT NOT NULL,
+                    specification TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
                 CREATE TABLE IF NOT EXISTS entries (
                     id INTEGER PRIMARY KEY,
                     question TEXT NOT NULL,
@@ -320,6 +329,25 @@ class Store:
                 (question_key(question),),
             ).fetchone()
             return self._entry(db, row["id"]) if row else None
+
+    def save_scenario(self, prompt, world):
+        specification = world.model_dump_json()
+        with closing(self.connect()) as db, db:
+            cursor = db.execute("""
+                INSERT INTO scenarios(prompt, name, setting, specification) VALUES (?,?,?,?)
+            """, (prompt, world.plan.name, world.plan.setting, specification))
+            scenario_id = cursor.lastrowid
+        return {"id": scenario_id, "prompt": prompt, "world": json.loads(specification)}
+
+    def scenarios(self):
+        with closing(self.connect()) as db:
+            return [dict(row) for row in db.execute(
+                "SELECT id, name, setting, created_at FROM scenarios ORDER BY id DESC")]
+
+    def scenario(self, scenario_id):
+        with closing(self.connect()) as db:
+            return db.execute("SELECT id, prompt, specification FROM scenarios WHERE id=?",
+                              (scenario_id,)).fetchone()
 
     def library(self):
         # Project provenance from the durable rows, keeping full answers out of the list.
