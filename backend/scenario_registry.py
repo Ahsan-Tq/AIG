@@ -1,4 +1,4 @@
-"""Closed vocabulary for version 1 scenario plans and renderer metadata."""
+"""Preset environments and composable building blocks for static scenes."""
 from dataclasses import dataclass
 
 
@@ -78,3 +78,43 @@ def vocabulary():
     return {key: dict(objects={obj: COMPONENTS[obj].action for obj in setting.objects},
                       conditions=setting.conditions, resources=setting.resources)
             for key, setting in SETTINGS.items()}
+
+# A place name is display data. Only these pieces determine terrain and mechanics.
+SURFACES = {
+    "indoor": {"tile": "paving", "wood": "carpet", "carpet": "wood", "floor": "tile"},
+    "outdoor": {"grass": "earth", "paving": "tile", "asphalt": "paving", "sand": "earth"},
+}
+COLORS = ("neutral", "blue", "green", "red", "yellow", "brown", "white", "black")
+MATERIALS = ("unspecified", "wood", "metal", "glass", "plastic", "stone", "fabric", "ceramic")
+# Each entry defines a local illustration and an allowlist of rule descriptors.
+PROPS = {
+    key: {"inspect": Component("inspect", "show_attributes", height)}
+    for key, height in {
+        "storage": 2, "doorway": 2, "seat": 1, "table": 1, "sign": 2,
+        "plant": 1, "structure": 3, "vehicle": 1, "prop": 1,
+    }.items()
+}
+PROPS["seat"]["rest"] = Component("rest", "gain", resource="health", amount=10)
+PROPS["doorway"]["escape"] = Component("escape", "leave_area", 2)
+
+
+SITE_OBJECTS = tuple(dict.fromkeys(NATURE + INDOORS))
+SITE_RESOURCES = SUPPLIES + ("samples",)
+
+
+def compose(enclosure: str, surface: str) -> Setting:
+    inside = enclosure == "indoor"
+    return Setting("constructed" if inside or surface in ("asphalt", "paving") else "natural",
+                   "", surface, SURFACES[enclosure][surface], "wall" if inside else None,
+                   SITE_OBJECTS, LIGHT if inside else WEATHER, SITE_RESOURCES, "resident")
+
+
+def building_blocks():
+    return {
+        "surfaces": {k: list(v) for k, v in SURFACES.items()},
+        "conditions": {"indoor": LIGHT, "outdoor": WEATHER},
+        "objects": {k: COMPONENTS[k].action for k in SITE_OBJECTS},
+        "resources": SITE_RESOURCES,
+        "types": {k: list(v) for k, v in PROPS.items()},
+        "colors": COLORS, "materials": MATERIALS,
+    }
