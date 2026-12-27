@@ -31,17 +31,23 @@ export async function research(question: string, receive: (event: Progress) => v
       ? error.detail : 'Unable to start research. Check your question and backend.' })
     return
   }
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  await readEvents(response.body, receive)
+}
+
+export async function readEvents<T extends { stage: string }>(
+  body: NonNullable<Response['body']>, receive: (event: T) => void
+) {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
   for (;;) {
     const { done, value } = await reader.read()
-    if (done) throw new Error('Incomplete research stream')
+    if (done) throw new Error('Incomplete event stream')
     buffer += value
     const lines = buffer.split('\n')
     buffer = lines.pop()!
     for (const line of lines) {
       if (!line.trim()) continue
-      const event: Progress = JSON.parse(line)
+      const event: T = JSON.parse(line)
       receive(event)
       if (['error', 'complete'].includes(event.stage)) return
     }
