@@ -1,5 +1,13 @@
 # AIG decisions
 
+## Composed places and named objects
+
+The original validator required a preset key, matching keywords and integer counts of recognized objects. A hallway with lockers failed both the place and object checks. Version 2 keeps the six presets and permits a site assembled from a supported enclosure and surface. The setting label must occur in the prompt. It selects no code, CSS, sprite path or mechanic. Lighting or weather and terrain accents come from the enclosure and surface registries.
+
+The plan stores one descriptor per named prop key. For example, `"locker":{"name":"Locker","type":"storage","count":10,"color":"blue","material":"metal"}` produces ten separate IDs. All ten use the registered storage painter and the same validated attributes. A type determines the allowed interaction descriptors and height. The renderer uses color for texture selection. Material is descriptive. To add another shape, extend `PROPS` and the frontend `props` painters together, then extend the fixture and coverage checks.
+
+Integer counts keep their original meaning for registered components. A site or named prop selects snapshot version 2. Version 1 retains its original fields and placement algorithm. Both versions use the same SQLite table and revalidate on read. Changing a type's semantics in a later release will require compatibility handling.
+
 ## Phase 3.2 · Treat rendering as a read-only projection
 
 Use a lazy Phaser 3.90 Canvas scene embedded in React. Phaser handles rendering. React owns navigation, the accessible object list, resource quantities and the debug specification. The viewer receives a validated world as a prop. It has no provider, database or action interface. The backend retains authority over every cell and object.

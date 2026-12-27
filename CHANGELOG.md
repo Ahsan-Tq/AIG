@@ -2,6 +2,12 @@
 
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
+## Compositional Sandbox
+
+- [82713bc](https://github.com/Ahsan-Tq/AIG/commit/82713bc) added composed indoor and outdoor sites, named props with checked attributes, an aisle layout and version 2 validation alongside the original reader.
+- [643cb5b](https://github.com/Ahsan-Tq/AIG/commit/643cb5b) added nine reusable prop illustrations, four surface materials, a character sprite, inspector details and everyday location fixtures.
+- The viewer explains its static limits. Wandering can remain open-ended. All 206 Python and 25 Node tests passed, and the production frontend built successfully.
+
 ## Phase 3.2 · Scenario rendering and world construction
 
 - [3ed02e9](https://github.com/Ahsan-Tq/AIG/commit/3ed02e9) added a lazy Phaser renderer with original tile and sprite registries, isometric placement, depth ordering, condition effects and saved-world tests.

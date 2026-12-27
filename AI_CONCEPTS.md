@@ -1,6 +1,15 @@
 # AI concepts in AIG
 
-AIG learns by saving answers and their evidence in SQLite. Its model weights stay fixed. This guide describes the code through Phase 3.2. The examples use the default similarity threshold of 0.55.
+AIG learns by saving answers and their evidence in SQLite. Its model weights stay fixed. This guide describes the code through the compositional Sandbox update. The examples use the default similarity threshold of 0.55.
+
+## Compositional world representation
+
+Compositionality means describing a new situation by combining familiar parts. A hallway and a road can share the same spatial arrangement while using different materials and objects. A locker and a filing cabinet can share a storage shape while retaining different names.
+
+- **Interpretation** uses the existing language model to propose a place phrase, enclosure, surface, layout, role and object descriptions. [Site, Prop and Plan](backend/scenarios.py) constrain the proposal. The [registry](backend/scenario_registry.py) maps a type to allowed rule descriptors. New labels cannot introduce code or mechanics.
+- **Spatial construction** uses seeded placement. For an aisle, `placement_cells` enumerates two rows along the longer dimension and `construct` shuffles these slots and reserves the center. Validation checks occupancy, the central spawn, connectivity, counts, target IDs and rule references. It computes no agent route.
+- **Rendering** resolves a prop type to a shared local illustration. [WorldView](frontend/src/sandbox/WorldView.tsx) joins the object key to its name and attributes. A static doorway can represent a classroom entrance. There is no adjoining classroom simulation, movement or learned behavior.
+- **Evaluation** includes [31 composition tests](backend/tests/test_composition.py) and six new ordinary locations in the renderer fixtures. They check strict validation and repeatability given a plan and seed. They cannot measure how reliably a live model interprets an unfamiliar scene. One correction is permitted for invalid plans.
 
 ## Phase 3.2 · Visualizing an environmental representation
 
@@ -12,7 +21,7 @@ The model interprets a prompt in Phase 3.1. Python constructs and validates a wo
 | Procedural drawing builds consistent art from reusable materials. | [terrain.ts](frontend/src/sandbox/terrain.ts) paints the stored terrain using seeded texture details. [sprites.ts](frontend/src/sandbox/sprites.ts) maps sprite IDs to local artwork. [effects.ts](frontend/src/sandbox/effects.ts) draws condition overlays. | Registry coverage includes the 17 current object kinds and four agent sprites. Texture variation and ambient motion never add objects or change world state. |
 | Scene inspection connects a visible mark to a saved state record. | [scene.ts](frontend/src/sandbox/scene.ts) checks the frontmost opaque sprite pixel before testing the ground footprint. [WorldView.tsx](frontend/src/sandbox/WorldView.tsx) joins the selected ID to its declared rule. | Browser checks selected a forest tree and the laboratory target. A dense cluster can obscure an object. The object list provides direct access. Inspection never executes an action. |
 
-The [renderer tests](frontend/world.test.mjs) load six snapshots from the [mocked fixture builder](backend/tests/render_fixtures.py). The tests examine the scene data and camera math. Visual appearance and switching were checked separately in a browser.
+The [renderer tests](frontend/world.test.mjs) load twelve snapshots from the [mocked fixture builder](backend/tests/render_fixtures.py). The tests examine the scene data and camera math. Visual appearance and switching were checked separately in a browser.
 
 ## Phase 3.1 · Representing a possible world
 
@@ -20,13 +29,13 @@ Consider the request to pilot a spacecraft near a black hole and escape. The mod
 
 | Concept and purpose | Implementation | Verification and limits |
 | --- | --- | --- |
-| Scenario generation translates a description into an initial state. | `ChatCompletions.scenario` in [providers.py](backend/providers.py) sends the description and registry instructions to the configured model. `generate` in [scenarios.py](backend/scenarios.py) coordinates interpretation, construction and saving. | Mock responses cover all six settings and explicit rejection. The checks cannot establish that a live model understands every detail. |
+| Scenario generation translates a description into an initial state. | `ChatCompletions.scenario` in [providers.py](backend/providers.py) sends the description and registry instructions to the configured model. `generate` in [scenarios.py](backend/scenarios.py) coordinates interpretation, construction and saving. | Mock responses cover all six original presets and explicit rejection. The checks cannot establish that a live model understands every detail. |
 | Structured output constrains free text to typed fields. | `interpret` rejects duplicate JSON keys. Pydantic `Plan.compatible` checks strict types, setting-specific vocabulary, object budgets and target compatibility. | Tests reject extra fields, invalid counts, invented objectives and bad targets. One correction is allowed. English cue checks can miss paraphrases. |
 | Procedural construction generates variation with repeatable rules. | `construct` seeds a local Python random generator with the trimmed prompt's CRC32. It fills a row-major grid, shuffles eligible cells and optionally orders them by distance to a cluster center or boundary. Clear lanes reserve space for access. | Replay tests compare full worlds at a fixed plan and seed and verify that a different seed changes terrain. Reproducibility assumes the same builder and runtime. Each side spans 8–32 tiles. |
 | Environmental representation encodes state and allowed changes as data. | [scenario_registry.py](backend/scenario_registry.py) maps kinds to interactions and consequences. `Scenario` stores resources, conditions, terrain, spawn, objects, rules and an optional objective. Tiles, sprites, elevation, animation, effects and depth order describe a future isometric view. | Tests reject forged assets and mechanics and verify exact reopening after restart. Elevation is flat, assets are identifiers and consequences are inert. |
 | Structural feasibility checks whether a goal can be approached. | `Scenario.consistent` removes blocked cells from a four-neighbor NetworkX grid, checks connectivity and requires an adjacent free cell at every object. It checks the spawn, IDs, rule bindings and objective target. | Corrupted worlds with overlap, disconnected floor or invalid references fail. This checks a single interaction structurally. It provides no path, policy, physics or guarantee of success during play. |
 
-The [35 scenario tests](backend/tests/test_scenarios.py) use temporary databases and mocked providers. Generated worlds remain separate from evidence-backed knowledge.
+The [35 original scenario tests](backend/tests/test_scenarios.py) use temporary databases and mocked providers. Generated worlds remain separate from evidence-backed knowledge.
 
 ## One question, three decisions
 

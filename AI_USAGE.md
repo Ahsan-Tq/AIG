@@ -1,5 +1,13 @@
 # AI assistance and evaluation
 
+## Compositional Sandbox
+
+Codex diagnosed the keyword and component restrictions, revised the model instructions, added site and prop validation, extended the local Phaser artwork and tested both snapshot versions. The runtime still uses the configured language model for interpretation. No model training or new service was added.
+
+Verification used mocked model plans, real FastAPI generation, temporary SQLite persistence and the production frontend. The exact school hallway prompt opened a goal-free scene with ten lockers, four classroom doors and the student role. Inspecting a locker showed its storage type, blue color and metal material. House, street, park, pottery studio and flea market fixtures opened without missing artwork. The four existing local snapshots passed a separate read-only comparison with the updated validator.
+
+All 206 Python and 25 Node tests passed. The production build passed with the existing lazy Phaser size warning. No live provider requests were made. Results measure the pipeline with supplied plans and leave live model interpretation unverified.
+
 ## Phase 3.2 rendering
 
 Codex implemented the Phaser viewer and original pixel drawing routines from the written brief. The supplied attachment contained text only. No game art was imported. The renderer performs no model calls. The test helper uses mocked plan responses with real Python construction, validation, temporary SQLite persistence and reopening.
