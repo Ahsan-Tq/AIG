@@ -6,9 +6,21 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 
 [AI concepts and tests](AI_CONCEPTS.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Architecture decisions](DECISIONS.md) · [AI disclosure](AI_USAGE.md)
 
-## Phase 3.0 · Sandbox
+## Phase 3.1 · Scenario generator
 
-The Sandbox tab opens an intentionally empty workspace. See the [roadmap](ROADMAP.md) for the planned prompt-driven simulation and refined 2.5D isometric pixel art.
+Open **Sandbox**, describe a setting and role in English and choose **Generate Environment**. Try “You are a scientist piloting a spacecraft near a black hole. Your objective is to escape.” For open exploration, try “An explorer in a foggy forest.”
+
+| Family | Settings | Example components |
+| --- | --- | --- |
+| Natural | Forest, island | Trees, springs, berries, thorns, shelter |
+| Space | Open space, spacecraft interior | Asteroids and black holes outside, consoles and crates inside |
+| Constructed | Laboratory, room | Samples, cabinets, spills, exits |
+
+Use one setting and at most one simple goal such as collecting a sample, activating a console or escaping. AIG can also represent inspection and rest. Unsupported requests can fail. Explicitly name the setting since local checks use a limited English vocabulary.
+
+The progress line reports backend events. After saving, expand **Objects and rules** to inspect interactions or **World specification · JSON** to see the grid, seed and rendering metadata. The inspector describes an initial state. Rendering, simulation and agent behavior remain planned.
+
+Generation sends up to 1,600 characters to the configured language model (Groq GPT-OSS 120B by default). It requires only `LLM_API_KEY` and may use one extra call to correct an invalid plan. Keep sensitive information out of prompts. SQLite stores the description and validated specification locally, separate from research memory. **Saved scenarios** reopens the original version offline. Generating again may produce a different plan and creates a new record on success.
 
 ## How a question is answered
 
@@ -97,7 +109,7 @@ FastAPI mounts the built interface at startup. Build before starting the server.
 
 ## Enable research
 
-Save the repository-root .env file as UTF-8 and restart the backend. Each setting uses the first nonblank value from the process environment, the root file and the defaults below. The working directory does not affect file lookup. Provider settings show which keys are missing. “API online” means the local backend responded. Only a research request tests the keys.
+Save the repository-root .env file as UTF-8 and restart the backend. Each setting uses the first nonblank value from the process environment, the root file and the defaults below. The working directory does not affect file lookup. Provider settings show which keys are missing. “API online” means the local backend responded. Only a provider request tests the corresponding key.
 
 | Variable | Purpose |
 | --- | --- |
@@ -115,7 +127,7 @@ Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpo
 
 On Node 24 run `node --test frontend/constellation.test.mjs frontend/navigation.test.mjs` for nine layout and navigation checks. For optional local diagnostics, build the frontend and run `node frontend/check-rendering.mjs`. Open [the fallback check](http://127.0.0.1:8010/no-webgl.html) and select Knowledge. Expect the 2D map. Open [the timing check](http://127.0.0.1:8010/frame-check.html), select Knowledge and click a domain. The footer measures intervals between render submissions during movement. Rebuild to remove the diagnostic pages before distributing the app.
 
-For Phase 3.0, **140 backend tests and nine frontend tests passed, 0 failed**. The production build succeeded. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
+For Phase 3.1, **175 backend tests and nine frontend tests passed, 0 failed**. The production build succeeded. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
@@ -140,6 +152,10 @@ To verify in a browser without spending provider quota, use a question already i
 
 4. At [the offline test instance](http://127.0.0.1:8012/) repeat step 2. If Knowledge contains “What are black holes?”, submit “Define black holes.” with the default threshold. Expect a scored match and the same answer and counts. “How do black holes form?” requires evidence review if only the definition is saved. Without keys that request should stop. **Research again** should also report missing keys. Stop the test instance with Ctrl+C.
 
+### Sandbox checks without provider quota
+
+Run `.\.venv\Scripts\python.exe -m pytest -q backend/tests/test_scenarios.py` in PowerShell for 35 isolated cases. If a scenario is already saved, use the offline test instance above. Open it from **Sandbox → Saved scenarios**, compare the seed and target after reloading, and confirm that an attempt to generate reports the missing key.
+
 ### Graph checks without provider quota
 
 ```powershell
@@ -150,6 +166,9 @@ Invoke-RestMethod -Uri 'http://127.0.0.1:8010/api/graph'
 The first command runs the isolated graph regression cases. The second reads the running server and returns nodes, edges and the pending entry count. A fresh database returns empty lists and zero pending entries.
 
 ## API
+
+- POST /api/scenarios accepts `{"prompt":"Explore a forest as a botanist."}`. Empty or oversized descriptions return 422 and a missing model key returns 503. Read newline-delimited JSON through `error` or `complete`. Only the latter includes a committed `scenario` with id, prompt and world.
+- GET /api/scenarios lists saved summaries newest first. GET /api/scenarios/{id} revalidates the saved specification, returning 404 for a missing record or 422 for invalid data.
 
 - GET /api/graph/hierarchy returns the eight nested roots with direct and descendant concept IDs and organizational relation type `belongs_to`.
 - GET /api/graph returns concept IDs, names and display categories, explicit edges with polarity and conflict IDs, and the pending count.
@@ -169,6 +188,9 @@ The first command runs the isolated graph regression cases. The second reads the
 
 | File | Responsibility |
 | --- | --- |
+| [backend/scenario_registry.py](backend/scenario_registry.py) | Supported settings, terrain, objects and interaction effects |
+| [backend/scenarios.py](backend/scenarios.py) | Plan validation, seeded construction, structural checks and progress |
+| [frontend/src/Scenarios.tsx](frontend/src/Scenarios.tsx) | Prompt entry, saved scenarios and specification inspector |
 | [backend/main.py](backend/main.py) | Configuration, FastAPI routes, local lookup and provider preflight |
 | [backend/store.py](backend/store.py) | SQLite records, transactions, lineage, vectors and distinct URL counts |
 | [backend/entities.py](backend/entities.py) | Canonical names, reviewed aliases, types and predicate labels |

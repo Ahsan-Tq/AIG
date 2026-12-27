@@ -21,9 +21,9 @@ A user initiates each question. AIG checks SQLite for a normalized repeat first,
 
 AIG extracts explicit subject–predicate–object claims from cited evidence. SQLite stores the claims and original references. NetworkX reconstructs a directed multigraph for the Knowledge page. Bounded traversal shows connectivity, and conflict checks preserve both versions of a claim. The graph currently supports inspection. Answer retrieval still uses normalized and semantic memory. Autonomous web topic selection, logical deduction and conflict resolution remain future work.
 
-## Phase 3.0 boundary
+## Phase 3.1 boundary
 
-Sandbox is an empty workspace. Future phases will use prompts to define scenarios for a 2.5D isometric environment. See the [roadmap](ROADMAP.md).
+Sandbox turns descriptions into validated, saved world specifications. A language model proposes a constrained plan and Python constructs the grid and interaction rules. Reopening a scenario reads the original snapshot. The agent has a starting position and role but takes no actions. See the [roadmap](ROADMAP.md) for rendering and simulation work.
 
 ## Demonstration target
 

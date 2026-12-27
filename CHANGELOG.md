@@ -2,6 +2,12 @@
 
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
+## Phase 3.1 · Scenario generation engine
+
+- [5a424bd](https://github.com/Ahsan-Tq/AIG/commit/5a424bd) added Groq plan interpretation, a reusable component registry, Pydantic validation, seeded construction, SQLite snapshots and generation and retrieval endpoints. Invalid plans get at most one correction.
+- [07e0488](https://github.com/Ahsan-Tq/AIG/commit/07e0488) added the monochrome Sandbox composer, live progress, saved list and world inspector. Rendering and simulation remain future work.
+- All 175 Python tests and nine Node tests passed. The frontend build succeeded. Browser checks used mocked generation and real local recall.
+
 ## Phase 3.0 · Clean Sandbox foundation
 
 - Kept the Sandbox tab and cleared the workspace. Removed Meadow Island, its agent, simulation controls, telemetry, procedural assets, Phaser dependency and API endpoints.

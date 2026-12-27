@@ -1,5 +1,13 @@
 # AIG decisions
 
+## Phase 3.1 · Separate interpretation from construction
+
+Groq receives a description and a bounded vocabulary. The response selects components, counts, resources and a layout. Python owns positions, identifiers, collision checks, consequences and asset names. This keeps the model response short and limits its authority. The application parses data only. It permits one new plan after validation failure. An explicit unsupported response or provider failure ends the request immediately.
+
+Store the entire version 1 snapshot and its prompt in a separate SQLite table. A seed alone cannot reproduce a model's interpretation. A read revalidates the stored world without calling Groq or rebuilding it. Future schema or registry changes must preserve the version 1 reader or migrate saved data. The simulation has no access to research memory in this milestone.
+
+A shared newline-delimited JSON reader handles both Research and Sandbox. The UI reports the latest real stage. The backend commits the scenario before emitting success.
+
 ## Phase 3.0 · Empty Sandbox workspace
 
 The Sandbox tab renders an empty accessible section inside AIG's shared navigation and visual theme. The previous implementation remains available at [a5d5152](https://github.com/Ahsan-Tq/AIG/tree/a5d5152). Its dedicated renderer, assets, simulation, endpoints and storage methods have been retired together.

@@ -1,6 +1,20 @@
 # AI concepts in AIG
 
-AIG learns by saving answers and their evidence in SQLite. Its model weights stay fixed. This guide describes the code through Phase 3.0. The examples use the default similarity threshold of 0.55.
+AIG learns by saving answers and their evidence in SQLite. Its model weights stay fixed. This guide describes the code through Phase 3.1. The examples use the default similarity threshold of 0.55.
+
+## Phase 3.1 · Representing a possible world
+
+Consider the request to pilot a spacecraft near a black hole and escape. The model selects an open-space setting, a hazard and an exit. Python turns these choices into objects with distinct cells. An escape objective must reference a real exit. Nothing moves during generation.
+
+| Concept and purpose | Implementation | Verification and limits |
+| --- | --- | --- |
+| Scenario generation translates a description into an initial state. | `ChatCompletions.scenario` in [providers.py](backend/providers.py) sends the description and registry instructions to the configured model. `generate` in [scenarios.py](backend/scenarios.py) coordinates interpretation, construction and saving. | Mock responses cover all six settings and explicit rejection. The checks cannot establish that a live model understands every detail. |
+| Structured output constrains free text to typed fields. | `interpret` rejects duplicate JSON keys. Pydantic `Plan.compatible` checks strict types, setting-specific vocabulary, object budgets and target compatibility. | Tests reject extra fields, invalid counts, invented objectives and bad targets. One correction is allowed. English cue checks can miss paraphrases. |
+| Procedural construction generates variation with repeatable rules. | `construct` seeds a local Python random generator with the trimmed prompt's CRC32. It fills a row-major grid, shuffles eligible cells and optionally orders them by distance to a cluster center or boundary. Clear lanes reserve space for access. | Replay tests compare full worlds at a fixed plan and seed and verify that a different seed changes terrain. Reproducibility assumes the same builder and runtime. Each side spans 8–32 tiles. |
+| Environmental representation encodes state and allowed changes as data. | [scenario_registry.py](backend/scenario_registry.py) maps kinds to interactions and consequences. `Scenario` stores resources, conditions, terrain, spawn, objects, rules and an optional objective. Tiles, sprites, elevation, animation, effects and depth order describe a future isometric view. | Tests reject forged assets and mechanics and verify exact reopening after restart. Elevation is flat, assets are identifiers and consequences are inert. |
+| Structural feasibility checks whether a goal can be approached. | `Scenario.consistent` removes blocked cells from a four-neighbor NetworkX grid, checks connectivity and requires an adjacent free cell at every object. It checks the spawn, IDs, rule bindings and objective target. | Corrupted worlds with overlap, disconnected floor or invalid references fail. This checks a single interaction structurally. It provides no path, policy, physics or guarantee of success during play. |
+
+The [35 scenario tests](backend/tests/test_scenarios.py) use temporary databases and mocked providers. Generated worlds remain separate from evidence-backed knowledge.
 
 ## One question, three decisions
 

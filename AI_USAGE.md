@@ -1,5 +1,13 @@
 # AI assistance and evaluation
 
+## Phase 3.1 scenario generation
+
+Codex implemented the registry, schema, builder, storage, UI and regression tests. At runtime the configured Groq model interprets descriptions as compact plans. AIG executes only its own construction and validation code. No model was trained. Critically review the role, conditions, requested objects and goal in the inspector since structural validation cannot prove a faithful interpretation.
+
+The run passed 175 Python tests including 35 scenario cases and nine Node tests. The production build succeeded. A browser check used a temporary SQLite database and mocked Groq responses for the black-hole example and an unsupported courtroom request. It verified progress, object rules, JSON, reopening after reload and rejection without a second save. There were no live Groq or Tavily requests. Model reliability and latency remain unmeasured.
+
+On the local server the existing question returned from memory with citations. Knowledge displayed 22 concepts and 11 relationships. All rows in the 19 pre-existing tables matched a verified backup after the new scenarios table was added.
+
 ## Phase 3.0 cleanup
 
 Codex removed the previous simulation and checked exact recall, the Knowledge graph and the empty Sandbox in the running app. The research regression tests use mocked external providers. The active database checksum matched the value recorded when the old server stopped.
