@@ -12,7 +12,7 @@ export interface Personality {
   temporary:Profile
   development:Profile
 }
-export type Floor='sand'|'stone'|'water'|'ocean'|'road'|'void'|'deck'|'snow'|'trail'|'grass'|'wood'|'tile'|'hall'|'court'|'brick'|'rubber'|'linoleum'|'steps'
+export type Floor='rug'|'cavern'|'sand'|'stone'|'water'|'ocean'|'road'|'void'|'deck'|'snow'|'trail'|'grass'|'wood'|'tile'|'hall'|'court'|'brick'|'rubber'|'linoleum'|'steps'
 export type Tile={blocked?:boolean; floor:Floor; level:number; zone:string; wall?:'x'|'y'|'corner'; exterior?:boolean}
 export const actions={
   apparatus:['Run','Reset','Repair'], appliance:['Start','Stop','Repair'], resource:['Collect'],crate:['Open','Close'],

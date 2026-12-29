@@ -20,8 +20,9 @@ The original seven-day project plan is organized here by milestone. A completed 
 | Compositional Sandbox | Combine named locations, terrain, generic props and aisle placement. Preserve existing worlds. | 31 composition tests, 12 reopened renderer fixtures and a browser exercise using a school hallway and five other everyday locations |
 | Phase 3.2 refinement | Check requested features against seeded terrain, waterways, crossings, multi-room plans and role equipment. Preserve earlier saves. | Five browser captures, 17 reopened renderer fixtures, geometry corruption tests and a 360-world seed sweep |
 | Phase 3.4.1 — World 01, School | Handcrafted campus, player-directed actions, 13 residents, timetable, weather, incidents, camera and local telemetry | 10 school tests including all routes, state transitions, seeded replay and an offline run. Browser checks covered object interaction, pause, navigation and camera controls. |
+| Phase 3.5.1 — Ten selectable worlds | Responsive previews, shared navigation, linked interiors, vehicles, local incidents and nine additional maps | [World checks](SANDBOX_PROGRESS.md) |
 
-The World 01 review ran 259 backend and 42 frontend tests with no failures. The frontend production build passed. Provider tests used fixtures.
+The ten-world review ran 259 backend and 52 frontend tests with no failures. The frontend production build passed. Provider tests used fixtures.
 
 ## Planned
 
@@ -32,7 +33,7 @@ The World 01 review ran 259 backend and 42 frontend tests with no failures. The 
 
 ## Sandbox work awaiting approval
 
-The live world selector supersedes the procedural generator. Only School is implemented. The other nine worlds and autonomous agent work require approval. The earlier phase numbers below describe proposed work, regardless of the World 01 milestone number.
+The live world selector supersedes the procedural generator. All ten worlds are ready for manual testing. User review of these worlds precedes work on agent behaviour. Agent intelligence remains outside this milestone. The earlier phase numbers below describe proposed work, regardless of the World 01 milestone number.
 
 | Phase | Scope | Acceptance check |
 | --- | --- | --- |

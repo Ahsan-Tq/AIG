@@ -8,6 +8,7 @@ const timber=['#e7ae64','#b86f3d','#83462e'],navy=['#6b98ac','#417892','#2a4b65'
 export const px=(i:number,n=N)=>32*(xOf(i,n)-yOf(i,n))
 export const py=(map:MapData,i:number)=>16*(xOf(i,map.size)+yOf(i,map.size))-map.tiles[i].level*8
 const colors:Record<Floor,string[]>={
+  rug:['#a8433a','#b05240'],cavern:['#444354','#45455c','#49485d'],
   sand:['#e7b874','#efc880','#ecc47c'],stone:['#938f8b','#8a8889'],snow:['#dfedf1','#c8dce5'],
   ocean:['#25698a','#246788'],water:['#4a9eaf','#52a9ba'],road:['#555761','#545660'],
   deck:['#b49366','#caa36a'],void:['#101126','#111228'],trail:['#bb885b','#c99362'],
@@ -33,6 +34,17 @@ function tile(f:Floor,v:number){
   const p=pen(ctx),{poly,box,line}=p,r=random(v+427)
   const fill=colors[f][v%colors[f].length]
   poly(fill,-33,0,0,-16,33,0,0,17)
+  if(f==='rug'){
+    poly('#dc995c',-13,0,0,-7,13,0,0,7)
+    poly('#743c39',-8,0,0,-4,8,0,0,4)
+    for(const d of [-1,1])line('#ffdd9866',0,14,d*28,0)
+  }
+  if(f==='cavern'){
+    for(let j=0;j<4;j++){
+      const dx=r()*30-15,dy=r()*12-6
+      line('#292d4466',dx,dy,dx+4,dy-2,2)
+    }
+  }
   if(f==='deck'||f==='wood'||f==='brick'||f==='steps'){
     for(let i=-12;i<=12;i+=8) {
       line('#67362150',i-16,i/2+8,i+16,i/2-8)
@@ -82,9 +94,10 @@ export function floors(map:MapData,center?:{x:number;y:number}){
       const next=d===1?(x===N-1?undefined:map.tiles[i+1]):map.tiles[i+N]
       const h=(level-(next?.level??-2))*8
       if(h>0){
-        p.poly(d>0?'#435262':'#707884',0,15,d*32,-1,d*32,h,0,16+h)
-        p.line('#273749',0,11+h,32*d,h-5,3)
-        p.line('#e1d7b9',0,16,32*d,0,3)
+        const natural=['grass','sand','stone','trail','snow','cavern'].includes(floor)
+        p.poly(natural?(d>0?'#695444':'#896e55'):(d>0?'#435262':'#707884'),0,15,d*32,-1,d*32,h,0,16+h)
+        p.line(natural?'#473a3440':'#273749',0,11+h,32*d,h-5,3)
+        p.line(natural?'#ffdaa444':'#e1d7b9',0,16,32*d,0,natural?1:3)
       }
     }
     ctx.drawImage(cache.get(key)!,-33,-17)
@@ -228,8 +241,24 @@ function furniture(ctx:Ctx,o:Item,powered:boolean,v:number){
     line(ink,13,-27,19,-18,3);line(ink,19,-18,19,-4,3);line(ink,19,-4,12,-9,3)
     return
   }
-  if(k==='bed'||k==='sofa'){
-    prism(p,0,11,27,12,k==='bed'?timber:navy)
+  if(k==='sofa'){
+    prism(p,0,13,28,14,navy)
+    poly('#234561',-27,-16,-27,-37,3,-22,3,-1)
+    line('#7dabc0',-27,-38,3,-23,3)
+    poly('#8fb6be',-22,-14,0,-25,21,-14,0,-3)
+    if(v===1||v===3)prism(p,-9,-14,10,6,['#fff1bd','#cf8c53','#b46746'])
+    return
+  }
+  if(k==='appliance'&&o.name==='TV'){
+    box(ink,-7,-22,14,21);box(dark,-22,-5,44,5)
+    box(ink,-31,-52,62,39)
+    box(o.state==='Running'&&powered?'#80bed6':'#354454',-28,-49,56,32)
+    poly('#c4f6ff36',-27,-48,12,-48,-27,-20)
+    box('#ff946c',24,-16,3,2)
+    return
+  }
+  if(k==='bed'){
+    prism(p,0,11,27,12,timber)
     prism(p,0,-2,19,10,['#fff9dd','#c45b45','#923540'])
     box(ivory,-15,-28,15,7)
     return
@@ -257,12 +286,19 @@ function furniture(ctx:Ctx,o:Item,powered:boolean,v:number){
     if(o.state!=='Collected')for(const x of [-8,2,6])oval('#fe8340',x,x-15,4,4)
     return
   }
-  if(k==='rock'||k==='cascade'){
+  if(k==='rock'){
+    const h=28+v*6
+    poly('#393844',-24,-5,-12,-h,8,-h-3,24,-9,15,6,-6,10)
+    poly('#7d7982',-24,-5,-12,-h,0,-h+9,-6,10)
+    poly('#aca6a0',-12,-h,8,-h-3,18,-h+5,0,-h+9)
+    poly('#595765',0,-h+9,18,-h+5,15,6,-6,10)
+    line('#cac3ad',-12,-h,0,-h+9,2);return
+  }
+  if(k==='cascade'){
     prism(p,0,9,23,19,['#b4aca2','#756e6e','#534957'])
-    if(k==='cascade')for(let j=0;j<10;j++){
+    for(let j=0;j<10;j++){
       box(j%2?'#9ad4df':'#5caace',j*4-19,-54,4,58);oval(white,j*4-19,4,6,3)
     }
-    else prism(p,-5,-12,14,12,['#ded2be','#99887e','#655e60'])
     return
   }
   if(k==='palm'){
@@ -392,7 +428,7 @@ export function atlas(){
   }
   return {
     wall:(v:number,outside:boolean,sandstone:boolean,hull:boolean)=>get('wall'+v+outside+sandstone+hull,c=>wall(pen(c),v,outside,sandstone,hull)),
-    prop:(o:Item,power:boolean,v:number)=>get(o.type+o.state+power+v+(o.type==='door'?o.name:''),c=>furniture(c,o,power,v)),
+    prop:(o:Item,power:boolean,v:number)=>get(o.type+o.state+power+v+(['door','appliance','resource'].includes(o.type)?o.name:''),c=>furniture(c,o,power,v)),
     avatar:(a:Walker,v:number,f:number)=>get(a.role+v+':'+f,c=>actor(pen(c),a.role,v,f))
   }
 }

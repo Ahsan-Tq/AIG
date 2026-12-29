@@ -5,17 +5,29 @@ import {Session,available} from './src/worlds/simulation.ts'
 import {path,traversable} from './src/worlds/model.ts'
 import {mount} from './src/worlds/view.ts'
 
-function draw(s){
+function draw(s,preview){
   let frame,draws=0
   const context=new Proxy({measureText:()=>({width:40}),drawImage(){draws++}},{get:(o,k)=>o[k]??(()=>{})})
   const handlers={},pending=new Set()
   let watching=0
-  const canvas={clientWidth:900,clientHeight:530,getContext:()=>context,addEventListener:(k,f)=>handlers[k]=f}
+  const canvas={width:600,height:336,clientWidth:900,clientHeight:530,getContext:()=>context,addEventListener:(k,f)=>handlers[k]=f}
   globalThis.document={createElement:()=>canvas}
-  globalThis.ResizeObserver=class{constructor(f){this.observe=()=>{watching++;f()}} disconnect(){watching--}}
+  globalThis.ResizeObserver=class{
+    constructor(f){this.observe=()=>{this.active=true;watching++;f()}}
+    disconnect(){if(this.active)watching--}
+  }
   globalThis.requestAnimationFrame=f=>{frame=f;pending.add(f);return f}
   globalThis.cancelAnimationFrame=f=>pending.delete(f)
-  const v=mount(canvas,s,undefined,()=>{})
+  const v=mount(canvas,s,preview,()=>{})
+  if(preview!==undefined){
+    assert.ok(draws>0)
+    assert.equal(s.tick,0)
+    assert.equal(watching,0)
+    assert.equal(pending.size,0)
+    assert.deepEqual(Object.keys(handlers),[])
+    v.dispose()
+    return
+  }
   draws=0
   let now=performance.now()
   for(const action of [()=>v.zoom(1.3),()=>handlers.keydown({key:'ArrowLeft',preventDefault(){}}),v.fit,()=>v.follow(true)]){
@@ -26,6 +38,19 @@ function draw(s){
   assert.equal(watching,0)
   assert.equal(pending.size,0)
 }
+
+test('ten distinct gallery cards render their map without running a simulation',()=>{
+  assert.deepEqual(worlds.map(w=>w.title),['School','Laboratory','House','Forest','Mountain','Archipelago','Desert','City','Warehouse','Space'])
+  assert.equal(new Set(worlds.map(w=>w.id)).size,10)
+  for(const [i,w] of worlds.entries()){
+    const s=new Session(w.create())
+    assert.equal(s.n,[64,64,64,96,96,128,128,96,64,96][i])
+    assert.ok(s.map.tiles[w.preview])
+    assert.ok(w.description.trim())
+    draw(s,w.preview)
+  }
+})
+
 for(const w of worlds.slice(1))test(w.title,()=>{
   const m=w.create(),s=new Session(m)
   assert.notEqual(m.objects,w.create().objects)

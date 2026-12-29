@@ -23,18 +23,28 @@ export function mountain(){
   m.eventSites.barrier=[id(31,77),id(34,54),id(43,24)]
   add('resource',35,24,'Quartz','Exposed')
   const cave=build(96,'void','Underground',['Rockfall'],['Still','Mist'])
-  cave.area(14,25,25,25,'stone','Lower cavern')
+  cave.area(14,25,25,25,'cavern','Lower cavern')
   cave.area(36,38,34,5,'deck','Gallery')
-  cave.area(62,29,20,30,'stone','Crystal chamber')
+  cave.area(62,29,20,30,'cavern','Crystal chamber')
+  // Irregular chamber rims with a clear east-west gallery and dry landings.
+  for(let y=25;y<=58;y++)for(let x=14;x<=81;x++){
+    const i=id(x,y),t=cave.m.tiles[i]
+    if(t.floor!=='cavern')continue
+    const east=x>50
+    const d=Math.hypot((x-(east?72:26))/(east?10:12),(y-(east?43:37))/(east?15:12))
+    if(d>1.1&&Math.abs(y-40)>2){t.floor='void';continue}
+    t.level=1+Math.floor(Math.max(0,d-.55)*5)
+    if(d>.88&&Math.abs(y-40)>2&&r()<.62)cave.add('rock',x,y,'Basalt')
+    if(Math.hypot(x-29,y-41)<3){t.floor='water';t.blocked=true;t.level=0}
+  }
   cave.place('Cavern',26,36);cave.place('Crystal chamber',73,44)
-  for(const x of [17,23,31,64,70,78]){cave.add('rock',x,30,'Stalagmite');cave.add('resource',x,34,'Crystal','Exposed')}
   cave.m.eventSites.barrier=[id(50,40)];cave.m.spawn=id(26,36)
   link(cave.m,m,id(24,36),id(29,54))
   m.objects.get(m.stairs!.cell)!.name='Enter cave'
   cave.m.objects.get(cave.m.stairs!.cell)!.name='Exit cave'
-  for(const x of [16,22,28,34,63,69,75,80])for(const y of [32,47]){
-    cave.add('rock',x,y,'Basalt')
-    cave.add('resource',x+1,y,'Crystal','Exposed')
+  for(const [x,y] of [[20,33],[24,31],[32,37],[19,42],[27,45],[29,34],[68,41],[74,36],[73,51],[77,44]]){
+    cave.add('rock',x-1,y,'Stalagmite')
+    cave.add('resource',x,y,'Crystal','Exposed')
   }
   return m
 }

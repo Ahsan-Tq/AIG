@@ -8,10 +8,10 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 
 ## Isometric Sandbox
 
-Choose **Sandbox → Enter School**. World 01 runs in your browser without a model, API key or database. AIG starts in the hallway. Ten students, two teachers and a caretaker follow a repeating school day.
+Choose **Sandbox** and click a preview to enter that world. **Worlds** returns to the gallery. All [ten worlds](SANDBOX_PROGRESS.md) run locally with manual controls and seeded events. Loading them requires no API key. In School, AIG starts in the hallway. Ten students, two teachers and a caretaker follow a repeating school day.
 
-- Click a floor tile or use **Walk to…** to visit any room. Click an object and choose an action. AIG walks within reach before acting. A locked door needs an unlock action.
-- Drag or use arrow keys to pan. Scroll or press **+** and **−** to zoom. **Campus overview** shows all rooms. **Home** or **Reset camera** resumes following AIG.
+- Click a floor tile or use **Travel to…** to visit any room. Click an object and choose an action. AIG walks within reach before acting. A locked door needs an unlock action.
+- Drag or use arrow keys to pan. Scroll or press **+** and **−** to zoom. **World overview** shows all rooms. **Home** or **Reset camera** resumes following AIG.
 - Try “go to classroom 1A”, “read a book”, “open a locker”, “turn off a switch”, “repair a computer” or “stop”. Commands follow a small local grammar. For a particular object, select it first or specify its room, such as “open a cabinet in the library”.
 - **Pause** freezes simulation time. Commands can queue while paused. **Play** resumes. The bell icon enables optional audio. **Experiment settings** controls the seed, incident interval and individual incident types. Use **Restart with seed** to replay a run. For comparable results, repeat actions at the same simulated times.
 - Switching to Research or Knowledge suspends the session. **Reset**, leaving through **Worlds** or reloading starts a fresh session. The personality panel shows the inactive schema. AIG has no autonomous control or experiential learning.

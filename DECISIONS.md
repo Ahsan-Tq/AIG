@@ -1,5 +1,13 @@
 # AIG decisions
 
+## Ten shared-engine worlds
+
+The catalog in `frontend/src/worlds/catalog.ts` supplies ten world factories. Each gallery card draws a cropped map once with the shared renderer, then disposes the temporary view. Only the small preview canvas is cached. Selecting a card creates a fresh session. Leaving through Worlds releases the animation frame, input handlers, resize observer, terrain buffer and optional audio context. Each factory owns its tiles, objects, residents and schedules. Dimensions are per map. Fixed terrain equations and seeded planting add variation to authored outdoor landmarks. Only the experiment seed changes incident and NPC choices. Map drawing uses reusable local Canvas primitives.
+
+The same four-neighbor search handles land, boat and shuttle travel. Impassable tiles, water, space, occupied items and explicit hazard zones constrain navigation. Boats and shuttles switch traversal modes at paired dock cells. Gravity reduces shuttle speed near the black hole and a protected radius excludes entry. This is a game rule, with no orbital integration. The cave, mezzanine and upstairs use paired in-memory maps. A stair action changes the active map and remounts the camera while preserving both maps' objects. Inactive floors suspend movement.
+
+The app continues its normal startup health and memory reads. World selection, simulation and rendering have no provider dependency. Separate agent research, rewards and emotional changes remain deferred.
+
 ## World 01 runs locally from an authored map
 
 The school needs repeatable room access, object identity and independent movement. A fixed map in `frontend/src/worlds/school.ts` owns the layout, places, resident roster and schedules. Each catalog entry supplies a fresh world factory. `model.ts` defines the row-major tile ID, collision and interaction records and four-neighbor breadth-first search. A closed unlocked door opens on passage. A locked door blocks routing. Object actions require an adjacent cell and are checked again on arrival.

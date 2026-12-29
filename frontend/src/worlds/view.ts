@@ -174,6 +174,9 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     for(const o of map.objects.values()){
       const p=point(o.cell)
       if(!visible(p))continue
+      if(o.name==='Crystal'&&o.state!=='Collected'){
+        for(let j=1;j<=5;j++)oval(p.x,p.y,14*j,'#5cdaf11a')
+      }
       const shadow=o.type==='tree'?27:15
       if(o.type==='tree'||o.type==='lamp'){
         const angle=(s.minute-150)/150
@@ -244,7 +247,7 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
         const x=((j*231.17-s.tick*3)%w+w)%w,y=(j*93.7+s.tick*13)%h
         const a=(x-ox)/z/64,b=(y-oy)/z/32
         const i=at(Math.round(b+a),Math.round(b-a))
-        if(map.tiles[i]?.level===2)continue
+        if(['hall','wood','linoleum','tile','rug'].includes(map.tiles[i]?.floor))continue
         c.moveTo(x,y);c.lineTo(x-3,y+10)
       }
       c.stroke()

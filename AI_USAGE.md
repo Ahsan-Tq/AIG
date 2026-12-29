@@ -1,5 +1,9 @@
 # AI assistance and evaluation
 
+## Phase 3.5.1 — World selection and exploration
+
+Codex reused the school and existing map drafts, extended the local engine and pixel artwork, and added the gallery and Node tests. Verification included the local production build in a browser, all ten manual travel flows, mobile layout checks and automated fixture tests. See [Sandbox progress](SANDBOX_PROGRESS.md) for coverage and limits. No live provider was used to create worlds or choose actions. Experiments and gravity are simplified simulation rules. The active personality model remains unset.
+
 ## Phase 3.4.1 — World 01
 
 Codex assisted with the school floor plan, original pixel drawing code, local simulation, commands, interface, tests and documentation. Existing AIG sprite primitives are reused. No hosted model interprets commands or decides how residents move. The personality schema is inactive.

@@ -23,7 +23,7 @@ AIG extracts explicit subject–predicate–object claims from cited evidence. S
 
 ## Sandbox boundary
 
-Phase 3.4.1 introduces World 01, a handcrafted 64 × 64 school. The approved scope covers one campus in a planned collection of ten. AIG moves and acts under direct player commands. Local rules govern residents, the school timetable, weather, lights, bells and incidents. Every classroom, the library, computer lab, staff room and cafeteria have walkable routes through the hallway. The main entrance leads to the courtyard and playground.
+Phase 3.4.1 introduces World 01, a handcrafted 64 × 64 school. Phase 3.5.1 offers ten playable worlds through a responsive gallery of previews drawn from the maps. Returning to the gallery ends the current run. Laboratory, House and Warehouse share the school’s 64 × 64 scale. Forest, Mountain, City and Space use 96 × 96 grids. Desert and Archipelago use 128 × 128 grids. Each has an authored layout or fixed terrain rules and its own local events. See [Sandbox progress](SANDBOX_PROGRESS.md) for controls and verification. AIG moves and acts under direct player commands. Local rules govern residents, the school timetable, weather, lights, bells and incidents. Every classroom, the library, computer lab, staff room and cafeteria have walkable routes through the hallway. The main entrance leads to the courtyard and playground.
 
 AIG has a schema for initial traits, temporary emotional state and longer-term development. All three layers start empty. Future work may evaluate discovery, learning, experimentation and successful application of evidence. School currently makes no decisions for AIG, assigns no rewards and writes no experience to research memory.
 
