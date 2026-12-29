@@ -8,43 +8,21 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 
 ## Isometric Sandbox
 
-Open **Sandbox**, describe a setting and role in English and choose **Generate Environment**. Try “You are a scientist piloting a spacecraft near a black hole. Your objective is to escape.” For open exploration, try “You are a student in a school hallway with lockers and classrooms, and you are just wandering.”
+Choose **Sandbox → Enter School**. World 01 runs in your browser without a model, API key or database. AIG starts in the hallway. Ten students, two teachers and a caretaker follow a repeating school day.
 
-Try “You are a gardener walking down a mountain through which a river flows.” Open **Specification** to compare required features, optional scenery, equipment and spatial checks with the saved map. For a crossing, try “An explorer crossing a forest using a wooden bridge over a river.”
+- Click a floor tile or use **Walk to…** to visit any room. Click an object and choose an action. AIG walks within reach before acting. A locked door needs an unlock action.
+- Drag or use arrow keys to pan. Scroll or press **+** and **−** to zoom. **Campus overview** shows all rooms. **Home** or **Reset camera** resumes following AIG.
+- Try “go to classroom 1A”, “read a book”, “open a locker”, “turn off a switch”, “repair a computer” or “stop”. Commands follow a small local grammar. For a particular object, select it first or specify its room, such as “open a cabinet in the library”.
+- **Pause** freezes simulation time. Commands can queue while paused. **Play** resumes. The bell icon enables optional audio. **Experiment settings** controls the seed, incident interval and individual incident types. Use **Restart with seed** to replay a run. For comparable results, repeat actions at the same simulated times.
+- Switching to Research or Knowledge suspends the session. **Reset**, leaving through **Worlds** or reloading starts a fresh session. The personality panel shows the inactive schema. AIG has no autonomous control or experiential learning.
 
-New version 3 worlds store elevation per cell. The builder can combine one landform (mountain, hill or valley), one water body (river, lake or coast) and one road or trail. A river can cross high ground. Wood and stone bridges require a river and a route. Downhill paths can cross a river on a level bridge. Simple English downhill descriptions with a river and trees, flowers or a bridge can run locally without Groq. Islands have their own shoreline. Multiple rivers, shoreline-following roads, tunnels and waterfalls are outside this vocabulary. Some constrained or crowded layouts can fail validation. The server requests at most one correction before rejecting an invalid plan.
+### Scenario archive
 
-The place name can come directly from the prompt. AIG combines an indoor or outdoor space with surfaces, conditions, a layout and named props. It can also use the six original presets.
-
-| Family | Settings | Example components |
-| --- | --- | --- |
-| Natural | Forest, island | Trees, springs, berries, thorns, shelter |
-| Space | Open space, spacecraft interior | Asteroids and black holes outside, consoles and crates inside |
-| Constructed | Laboratory, room | Samples, cabinets, spills, exits |
-| Composed indoors | School hallway, house, pottery studio | Lockers, classroom doors, furniture, urns |
-| Composed outdoors | Street, park, flea market | Parked cars, benches, signs, stalls |
-
-Use one clearly named place and at most one simple goal. No objective is needed. For a hallway, the aisle layout keeps the center clear and puts fixtures along the long sides. Connected interiors support up to six rooms on one floor with open thresholds to a central corridor. Buildings outdoors share a structure sprite. There is no travel between scenes, walking, traffic or conversation. You can inspect a named prop, but its artwork is shared by type. For example, a ceramic urn uses a generic object icon. Its material is listed in the inspector.
-
-The progress line reports backend events. A successful save opens a Phaser view of that exact snapshot. Choose any **Saved scenarios** entry to reopen it without sending another prompt. AIG starts at the recorded cell. The gold diamond marks an objective target when one exists.
-
-- Drag to pan. Scroll or use **+** and **−** to zoom. With the viewport focused, the arrow keys pan and Home fits the world. The corner frame button also restores the fitted view.
-- Click an object or use **Inspect** to locate it, even behind a taller sprite. Inspect shows its saved ID, cell, hazard flags and declared interaction. Use the pin button to locate the objective. Escape clears selection.
-- **Specification** opens the original inspector. Expand **Objects and rules** or **World specification · JSON** for details. **Scenario generator** returns to the prompt and saved list.
-
-This view shows initial conditions. AIG stays at its spawn and interactions have no gameplay effect. Pink placeholders identify missing artwork. When updating, install dependencies with `npm.cmd ci --prefix frontend`, build again, restart the backend and reload the page. Version 1 and 2 saves retain their original layouts. Submit their descriptions again to create separate version 3 scenes with terrain and equipment.
-
-For other descriptions, generation sends up to 1,600 characters to the configured language model (Groq GPT-OSS 120B by default). It requires only `LLM_API_KEY` and may use one extra call to correct an invalid plan. Keep sensitive information out of prompts. SQLite stores the description and validated specification locally, separate from research memory. **Saved scenarios** reopens the original version offline. Resubmitting an identical trimmed prompt reopens its latest valid version 3 snapshot. Open a saved version 3 scene and go back to **Scenario generator** for **Vary layout locally**. This regenerates geometry with a fresh seed, validates it and saves a separate record. Fixed layouts may look similar. Legacy worlds remain accessible by ID.
-
-### How Sandbox handles descriptions
-
-AIG tries a bounded English parser before spending model quota. It recognizes school hallways with fixtures, downhill river walks, desert villages with narrow streets and a central well, abandoned laboratory exploration and piloting near a black hole. Try “You are a traveller exploring a small desert village containing sandstone houses, narrow streets, palm trees and a water well at its centre.” The local parser uses a small spelling and synonym list. Unmatched details send the whole request to the configured model.
-
-Groq GPT-OSS requests JSON object output. AIG repairs common formatting and naming errors, then checks both the proposed plan and the built world. Python assigns coordinates. Unknown interactive behavior, conflicting references and missing required components can still prevent saving. For recognizable unsupported requests, **Use this description** copies a simplified suggestion for editing. Only **Generate Environment** submits it. Scene previews remain static.
+Choose **Sandbox → Scenario archive** to inspect earlier SQLite snapshots in Phaser. Drag, zoom, inspect objects and open **Specification**. These previews remain static. The old generation endpoint and its validation, caching and provider configuration remain available for legacy clients. The world selector does not submit generation requests.
 
 ### Free-tier limits
 
-Research, graph extraction and Sandbox share a serialized model adapter per backend process. It tracks remaining requests and tokens, reset durations and Retry-After. Short known cooldowns (up to 60 seconds) allow one cancellable Sandbox wait. Cancel keeps the description. Daily exhaustion, unknown timing and longer waits return an error without an automatic retry. Research reports the cooldown immediately. A simultaneous duplicate receives HTTP 409. The cache and local variations work without a key.
+Research, graph extraction and the legacy scenario API share a serialized model adapter per backend process. It tracks remaining requests and tokens, reset durations and Retry-After. Short known cooldowns (up to 60 seconds) allow one cancellable Sandbox wait. Daily exhaustion, unknown timing and longer waits return an error without an automatic retry. Research reports the cooldown immediately. A simultaneous duplicate receives HTTP 409. The cache and local variations work without a key.
 
 Reset estimates depend on provider headers. Restarting clears in-memory cooldowns. AIG cannot increase your free allowance or verify the account billing tier. Use a free account. No fallback provider is configured.
 
@@ -184,13 +162,13 @@ After building the frontend, run the following in PowerShell from the repository
 
 ```powershell
 $env:PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
-node --test frontend/constellation.test.mjs frontend/navigation.test.mjs frontend/world.test.mjs
+node --test frontend/*.test.mjs
 & $env:PYTHON -m backend.tests.render_fixtures --serve
 ```
 
-Open [the isolated library](http://127.0.0.1:8019/), choose **Sandbox** and select each saved scenario. Compare a sprite's position and interaction with **Specification**. Switch back to the generator, keep the saved prompt and generate again to test automatic opening. This test server accepts only its 17 fixture prompts and discards its library when stopped with Ctrl+C.
+Open [the isolated library](http://127.0.0.1:8019/), choose **Sandbox → Scenario archive** and select each saved scenario. Compare a sprite's position and interaction with **Specification**. This test server accepts only its 17 fixture prompts and discards its library when stopped with Ctrl+C.
 
-Run `.\.venv\Scripts\python.exe -m pytest -q backend/tests/test_scenarios.py backend/tests/test_composition.py backend/tests/test_geography.py` in PowerShell to exercise both legacy and current scenarios. If a scenario is already saved, use the offline test instance above. Open it from **Sandbox → Saved scenarios**, compare the seed and target after reloading, and confirm that an attempt to generate reports the missing key.
+Run `.\.venv\Scripts\python.exe -m pytest -q backend/tests/test_scenarios.py backend/tests/test_composition.py backend/tests/test_geography.py` in PowerShell to exercise both legacy and current scenarios. If a scenario is already saved, use the offline test instance above. Open it from **Sandbox → Scenario archive** and compare the seed and target after reloading.
 
 ### Graph checks without provider quota
 

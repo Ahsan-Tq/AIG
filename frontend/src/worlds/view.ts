@@ -1,0 +1,254 @@
+import {atlas, floors, origin, px, py} from './art'
+import {N,at,xOf,yOf,type Walker,type Item} from './model'
+import {Session,stepTime,travel} from './simulation'
+
+type Point={x:number;y:number}
+const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(n,b))
+const mix=(a:number,b:number,t:number)=>a+(b-a)*t
+
+export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefined,refresh:()=>void){
+  const {map}=s,c=canvas.getContext('2d',{alpha:false})!,floor=floors(map),sprites=atlas()
+  const point=(i:number)=>({x:px(i),y:py(map,i)})
+  const walls=map.tiles.flatMap((t,i)=>t.wall?[i]:[])
+  const live=preview===undefined
+  let following=live, goal={...point(preview??s.aig.cell),z:live?1:.68},cam={...goal}
+  let w=0,h=0,frame=0,dirty=true,hover=-1,drag:Point|undefined,down:Point|undefined
+  let last=performance.now(),update=0,acc=0
+  let hits:Item[]=[]
+  const resize=new ResizeObserver(()=>{
+    w=canvas.width=canvas.clientWidth
+    h=canvas.height=canvas.clientHeight
+    c.imageSmoothingEnabled=false
+    dirty=true
+    if(!live){
+      cam.z=goal.z=w<650?.43:.66
+      cam.x=goal.x=px(preview!)-w*.17/goal.z
+      cam.y=goal.y=py(map,preview!)-48
+      cancelAnimationFrame(frame)
+      frame=requestAnimationFrame(loop)
+    }
+  })
+  resize.observe(canvas)
+  function zoom(factor:number,x=w/2,y=h/2){
+    const z=clamp(goal.z*factor,.1,2.5)
+    if(!following){
+      goal.x+=(x-w/2)*(1/goal.z-1/z)
+      goal.y+=(y-h/2)*(1/goal.z-1/z)
+    }
+    goal.z=z
+  }
+  function follow(reset=false){following=true;if(reset||goal.z<.52)goal.z=1}
+  function fit(){
+    following=false
+    goal={x:0,y:1008,z:Math.min(w/4230,h/2220)}
+  }
+  function pan(dx:number,dy:number){
+    following=false
+    goal.x=clamp(goal.x+dx/goal.z,-2030,2030)
+    goal.y=clamp(goal.y+dy/goal.z,0,2048)
+  }
+  function pick(e:PointerEvent){
+    const x=(e.offsetX-w/2)/cam.z+cam.x,y=(e.offsetY-h/2)/cam.z+cam.y
+    for(let j=hits.length-1;j>=0;j--){
+      const o=hits[j],dx=Math.abs(x-px(o.cell)),dy=py(map,o.cell)-y
+      const tall=['locker','door','cabinet','shelf','tree','board'].includes(o.type)
+      if(dx<(tall?19:14)&&dy>=-6&&dy<(tall?42:18))return o.cell
+    }
+    for(const level of [2,1,0]){
+      const a=Math.round(x/64+(y+level*8)/32),b=Math.round(-x/64+(y+level*8)/32)
+      if(a>=0&&a<N&&b>=0&&b<N&&map.tiles[at(a,b)].level===level)return at(a,b)
+    }
+    return -1
+  }
+  const abort=new AbortController(),opt={signal:abort.signal}
+  if(live){
+    canvas.addEventListener('wheel',e=>{
+      e.preventDefault()
+      zoom(Math.exp(-clamp(e.deltaY,-150,150)*.002),e.offsetX,e.offsetY)
+    },{...opt,passive:false})
+    canvas.addEventListener('pointerdown',e=>{
+      canvas.focus({preventScroll:true})
+      canvas.setPointerCapture(e.pointerId)
+      down=drag={x:e.clientX,y:e.clientY}
+    },opt)
+    canvas.addEventListener('pointermove',e=>{
+      if(drag&&down){
+        if(Math.hypot(down.x-e.clientX,down.y-e.clientY)>4||drag!==down){
+          pan(drag.x-e.clientX,drag.y-e.clientY)
+          drag={x:e.clientX,y:e.clientY}
+        }
+        hover=-1
+      }else hover=pick(e)
+      dirty=true
+    },opt)
+    canvas.addEventListener('pointerleave',()=>{hover=-1;dirty=true},opt)
+    canvas.addEventListener('pointercancel',()=>{drag=down=undefined},opt)
+    canvas.addEventListener('pointerup',e=>{
+      if(drag&&drag===down){
+        const i=pick(e),o=map.objects.get(i)
+        if(o)s.inspect(o)
+        else if(i>=0&&!map.tiles[i].wall&&s.walk(i,map.tiles[i].zone))follow()
+        dirty=true;refresh()
+      }
+      drag=down=undefined
+    },opt)
+    canvas.addEventListener('keydown',e=>{
+      if(e.key==='Home')follow(true)
+      else if(e.key==='+'||e.key==='=')zoom(1.25)
+      else if(e.key==='-')zoom(.8)
+      else if(e.key==='ArrowLeft')pan(-76,0)
+      else if(e.key==='ArrowRight')pan(76,0)
+      else if(e.key==='ArrowDown')pan(0,76)
+      else if(e.key==='ArrowUp')pan(0,-76)
+      else return
+      e.preventDefault()
+    },opt)
+  }
+  function location(a:Walker){
+    const p=point(a.previous),q=point(a.cell),t=clamp(travel(a)+acc*a.pace,0,1)
+    return {x:mix(p.x,q.x,t),y:mix(p.y,q.y,t)}
+  }
+  function oval(x:number,y:number,r:number,color:string){
+    c.fillStyle=color;c.beginPath();c.ellipse(x,y,r,r/2,0,0,Math.PI*2);c.fill()
+  }
+  function label(text:string,x:number,y:number){
+    c.font='bold 11px monospace'
+    const half=Math.ceil(c.measureText(text).width/2)+7
+    c.fillStyle='#141820e6';c.fillRect(x-half,y-15,half*2,20)
+    c.textAlign='center';c.fillStyle='#fffcf0';c.fillText(text,x,y-1)
+  }
+  function draw(bot:Point){
+    c.resetTransform()
+    c.fillStyle='#1c2023';c.fillRect(0,0,w,h)
+    const z=cam.z,ox=Math.round(w/2-cam.x*z),oy=Math.round(h/2-cam.y*z)
+    c.setTransform(z,0,0,z,ox,oy)
+    c.drawImage(floor,-origin.x,-origin.y)
+    const queue:(Point&{image:HTMLCanvasElement;prop?:Item;person?:Walker;fade?:boolean})[]=[]
+    const visible=({x,y}:Point)=>Math.abs(x-cam.x)<w/2/z+58&&Math.abs(y-cam.y)<h/2/z+110
+    for(const i of walls){
+      const p=point(i)
+      if(!visible(p))continue
+      const outer=!!map.tiles[i].exterior
+      queue.push({...p,image:sprites.wall((xOf(i)+yOf(i))%6,outer),fade:true})
+    }
+    for(const o of map.objects.values()){
+      const p=point(o.cell)
+      if(!visible(p))continue
+      const shadow=o.type==='tree'?27:15
+      if(o.type==='tree'||o.type==='lamp'){
+        const angle=(s.minute-150)/150
+        oval(p.x+angle*15,p.y+6,shadow*1.25,'#18344538')
+      }
+      oval(p.x-3,p.y+3,shadow,'#22344740')
+      queue.push({...p,image:sprites.prop(o,!s.outage,o.cell%4),prop:o,fade:true})
+    }
+    for(const i of s.aig.route)oval(px(i),py(map,i),4,'#fffce2')
+    for(const i of [hover,s.selected?.cell]){
+      if(i===undefined||i<0)continue
+      const {x,y}=point(i)
+      c.beginPath();c.moveTo(x-31,y);c.lineTo(x,y-16);c.lineTo(x+31,y);c.lineTo(x,y+16);c.closePath()
+      c.strokeStyle='#fffbd7';c.lineWidth=2/z;c.stroke()
+    }
+    function actor(a:Walker,index:number){
+      const p=location(a)
+      if(!visible(p))return
+      const motion=a.delay>0&&a.previous!==a.cell
+      const foot=motion?(Math.floor(s.tick/3)%2?1:-1):0
+      queue.push({...p,person:a,image:sprites.avatar(a,index%4,foot)})
+    }
+    map.residents.forEach(actor)
+    hits=[]
+    queue.sort((a,b)=>a.y-b.y)
+    for(const {x,y,image,prop,person,fade} of queue){
+      if(prop)hits.push(prop)
+      if(person)oval(x,y,12,'#21313e55')
+      if(fade&&live&&Math.abs(x-bot.x)<43&&y>bot.y-3&&y-bot.y<74)c.globalAlpha=.21
+      c.drawImage(image,Math.round(x)-52,Math.round(y)-100)
+      c.globalAlpha=1
+      if(prop?.type==='fountain'&&live&&!s.outage){
+        for(let d=-1;d<=1;d++){
+          const phase=((s.tick+d*7)%15)/15
+          oval(x+d*12*phase,y-46+16*phase*phase,2,'#ddfcff')
+        }
+      }
+      if(person?.activity==='Studying'){
+        c.fillStyle='#faf4c9';c.fillRect(x-7,y-20,14,6)
+        c.fillStyle='#ad6345';c.fillRect(x-1,y-20,2,7)
+      }
+      if(person?.activity==='Teaching'){
+        c.fillStyle='#fff9d6';c.fillRect(x+10,y-26+Math.floor(s.tick/12)%2*4,6,2)
+      }
+    }
+    if(s.disabledLights.size){
+      c.fillStyle='#14234080'
+      map.tiles.forEach((t,i)=>{
+        if(!s.disabledLights.has(t.zone))return
+        const {x,y}=point(i)
+        c.beginPath();c.moveTo(x-33,y);c.lineTo(x,y-17);c.lineTo(x+33,y);c.lineTo(x,y+17);c.fill()
+      })
+    }
+    c.resetTransform()
+    const sun=Math.cos(Math.PI*s.minute/300)
+    c.fillStyle=s.outage?'#0f153598':s.weather==='Clear'?'rgba(255,176,77,'+(.055+sun*.045)+')':'#21365c39'
+    c.fillRect(0,0,w,h)
+    if(s.weather==='Rain'){
+      c.strokeStyle='#e0eeff78';c.beginPath()
+      for(let j=0;j<w/5;j++){
+        const x=((j*231.17-s.tick*3)%w+w)%w,y=(j*93.7+s.tick*13)%h
+        const a=(x-ox)/z/64,b=(y-oy)/z/32
+        const i=at(Math.round(b+a),Math.round(b-a))
+        if(map.tiles[i]?.level===2)continue
+        c.moveTo(x,y);c.lineTo(x-3,y+10)
+      }
+      c.stroke()
+    }
+    if(z<.52&&live){
+      const taken=[{x:bot.x*z+ox,y:bot.y*z+oy-16,r:23}]
+      for(const [name,i] of Object.entries(map.places)){
+        const text=name.replace('Classroom ','')
+        const x=Math.round(px(i)*z+ox),y=Math.round(py(map,i)*z+oy),r=10+text.length*3.5
+        for(const d of [0,23,-23,46,-46]){
+          if(taken.some(b=>Math.abs(b.x-x)<r+b.r&&Math.abs(b.y-y-d)<23))continue
+          taken.push({x,y:y+d,r})
+          label(text,x,y+d)
+          break
+        }
+      }
+    }
+    if(live){
+      const x=Math.round(bot.x*z+ox),y=Math.round(bot.y*z+oy),scale=Math.max(z,.55)
+      c.setTransform(scale,0,0,scale,x,y)
+      oval(0,1,19,'#16344290');c.strokeStyle='#ffffee';c.lineWidth=2/scale;c.stroke()
+      c.drawImage(sprites.avatar(s.aig,0,0),-52,-100+Math.round(Math.sin(s.tick/6)*2))
+      c.resetTransform()
+      label('AIG',x,Math.round(y-54*scale))
+      const o=map.objects.get(hover)
+      if(o&&(Math.abs(px(hover)-bot.x)>44||Math.abs(py(map,hover)-bot.y)>72))label(o.name,clamp(px(hover)*z+ox,70,w-70),Math.max(19,py(map,hover)*z+oy-50*z))
+    }
+  }
+  function loop(now:number){
+    const dt=Math.min(.15,(now-last)/1000)
+    last=now
+    if(live&&s.playing&&!document.hidden){
+      acc+=dt
+      while(acc>=stepTime){s.step();acc-=stepTime}
+      dirty=true
+      if(now-update>200){refresh();update=now}
+    }
+    const bot=location(s.aig)
+    if(following){goal.x=bot.x;goal.y=bot.y-28}
+    const ease=1-Math.exp(-dt*12)
+    for(const k of ['x','y','z'] as const){
+      if(cam[k]!==goal[k]){
+        cam[k]=Math.abs(cam[k]-goal[k])<.0001?goal[k]:mix(cam[k],goal[k],ease)
+        dirty=true
+      }
+    }
+    if(dirty&&w&&h){draw(bot);dirty=false}
+    if(live)frame=requestAnimationFrame(loop)
+  }
+  frame=requestAnimationFrame(loop)
+  return {zoom,fit,follow,invalidate(){dirty=true},dispose(){
+    abort.abort();resize.disconnect();cancelAnimationFrame(frame);floor.width=0
+  }}
+}

@@ -10,7 +10,7 @@ import { get, research, type Entry, type Library, type Progress } from './api'
 import { Counter, Feed, Response } from './Panels'
 import { KnowledgeGraph, rememberGraph } from './Graph'
 import { Orb } from './Orb'
-import { Scenarios } from './Scenarios'
+import { Worlds } from './worlds/Worlds'
 import './style.css'
 
 const pages = { Research: Telescope, Knowledge: Database, Sandbox: Box }
@@ -118,7 +118,7 @@ function App() {
       </div>
     </div></header>
     <main>
-      {offline && <p className="notice warning" role="alert">Cannot reach the local API.
+      {offline && page !== 'Sandbox' && <p className="notice warning" role="alert">Cannot reach the local API.
         <button className="underline ml-2" onClick={refresh}>Retry</button></p>}
       {page === 'Research' && <>
         <section className={'hero' + (events.length || busy ? ' compact' : '')}>
@@ -172,7 +172,7 @@ function App() {
           </button>)}
         </>}
       </section>}
-      <Scenarios active={page === 'Sandbox'}/>
+      <Worlds active={page === 'Sandbox'}/>
     </main>
     <dialog ref={settings} className="panel" aria-label="Provider settings">
       <div className="row"><h2>Provider settings</h2>

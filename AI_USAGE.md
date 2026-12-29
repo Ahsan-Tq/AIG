@@ -1,5 +1,11 @@
 # AI assistance and evaluation
 
+## Phase 3.4.1 — World 01
+
+Codex assisted with the school floor plan, original pixel drawing code, local simulation, commands, interface, tests and documentation. Existing AIG sprite primitives are reused. No hosted model interprets commands or decides how residents move. The personality schema is inactive.
+
+The verification used Node tests, backend fixtures and a temporary local FastAPI database with external providers disabled. Browser checks included a locker interaction and a trip to the library during a power outage. These checks do not measure learning, model quality or performance on a specific GPU.
+
 ## Scenario repair and offline generation
 
 Codex added proposal normalization, improved local parsing, safe diagnostics and procedural sprites. The five prompts in [test_repair.py](backend/tests/test_repair.py) ran consecutively without credentials in a temporary SQLite library. All five were inspected in the production Phaser viewer, including the central well and school fixtures. The unsupported-action suggestion was checked without auto-submission. Provider-specific tests use mocks so live Groq accuracy and JSON mode availability remain unverified.

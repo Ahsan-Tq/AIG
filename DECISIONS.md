@@ -1,5 +1,15 @@
 # AIG decisions
 
+## World 01 runs locally from an authored map
+
+The school needs repeatable room access, object identity and independent movement. A fixed map in `frontend/src/worlds/school.ts` owns the layout, places, resident roster and schedules. Each catalog entry supplies a fresh world factory. `model.ts` defines the row-major tile ID, collision and interaction records and four-neighbor breadth-first search. A closed unlocked door opens on passage. A locked door blocks routing. Object actions require an adjacent cell and are checked again on arrival.
+
+`simulation.ts` advances at 20 steps per second. A seeded pseudo-random sequence selects resident destinations, weather and incidents. The same settings and player actions at the same ticks reproduce an experiment. Wall-clock time and the display frame rate are excluded from these choices. Delayed frames have bounded catch-up. Crowds can delay a route. The floating AIG can pass a resident in a narrow aisle. Temporary incident locks release after 45 simulation seconds. Manual locks override the timer.
+
+`art.ts` caches the immutable terrain and small pixel sprites. `view.ts` draws visible walls, people and stateful objects by projected depth on Canvas 2D. Obstructing walls fade and AIG is drawn last. This keeps the live map independent of the older Phaser snapshot viewer. Only opening the archive requests saved scenario data. No change to research, graph storage or credentials is required.
+
+`Worlds.tsx` presents manual commands and current session data. The nine personality dimensions are optional across separate baseline, temporary and development records. Values remain unset until an agent design is approved. No biological needs or simulated emotional responses run here.
+
 ## Repair the proposal before validating the world
 
 The strict snapshot reader also used to receive raw model plans. Missing defaults, extra model coordinates, display names used as references and common synonyms could reject a viable scene before the builder ran. The generic final error obscured the reason. The local downhill grammar also required text after the river.

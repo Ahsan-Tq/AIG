@@ -19,8 +19,9 @@ The original seven-day project plan is organized here by milestone. A completed 
 | Phase 3.2 — Isometric world viewer | Phaser displays the saved grid, spawn, objects and objective. Pan, zoom, fit and inspect without simulation. | Nine renderer tests with reopened SQLite worlds, six settings in the browser, responsive inspection and repeated scene changes |
 | Compositional Sandbox | Combine named locations, terrain, generic props and aisle placement. Preserve existing worlds. | 31 composition tests, 12 reopened renderer fixtures and a browser exercise using a school hallway and five other everyday locations |
 | Phase 3.2 refinement | Check requested features against seeded terrain, waterways, crossings, multi-room plans and role equipment. Preserve earlier saves. | Five browser captures, 17 reopened renderer fixtures, geometry corruption tests and a 360-world seed sweep |
+| Phase 3.4.1 — World 01, School | Handcrafted campus, player-directed actions, 13 residents, timetable, weather, incidents, camera and local telemetry | 10 school tests including all routes, state transitions, seeded replay and an offline run. Browser checks covered object interaction, pause, navigation and camera controls. |
 
-The latest review ran 240 backend tests and 32 frontend tests with no failures and a successful production build. Search and generation used test doubles. See the [changelog](CHANGELOG.md) and [AI concepts](AI_CONCEPTS.md) for implementation details and limits.
+The World 01 review ran 259 backend and 42 frontend tests with no failures. The frontend production build passed. Provider tests used fixtures.
 
 ## Planned
 
@@ -29,14 +30,14 @@ The latest review ran 240 backend tests and 32 frontend tests with no failures a
 | Evidence quality | Measure missed aliases and false merges on labeled terms. Evaluate stale evidence and conflicts beyond explicit negation and single-value checks. | Test a fixed set of conflicting claims and inspect supporting excerpts. |
 | Evaluation and delivery | Expand paraphrase and near-miss cases, measure latency and provider usage, and rehearse installation. | Reproduce results from a clean checkout and report failed cases alongside successes. |
 
-## Planned prompt-driven Sandbox
+## Sandbox work awaiting approval
 
-The visual direction is refined 2.5D isometric pixel art within AIG's monochromatic workspace. The following phases describe future work.
+The live world selector supersedes the procedural generator. Only School is implemented. The other nine worlds and autonomous agent work require approval. The earlier phase numbers below describe proposed work, regardless of the World 01 milestone number.
 
 | Phase | Scope | Acceptance check |
 | --- | --- | --- |
 | 3.3 | Agent perception | Expose only observations available through the agent's sensors. Test hidden and newly visible objects. |
 | 3.4 | Autonomous decision-making and knowledge retrieval | Choose feasible actions and trace how recalled evidence and observations influenced each choice. |
-| 3.5 | Live observation telemetry | Show actions, state changes and outcomes that can be checked against recorded events. |
+| 3.5 | Agent observation telemetry beyond the current world event log | Show actions, state changes and outcomes that can be checked against recorded events. |
 | 3.6 | Persistent experiential learning | Revisit a scenario and compare decisions with and without retained experience. Keep simulated results separate from researched facts. |
 | 3.7 | Visual refinement and evaluation | Refine pixel art and motion, then evaluate readability, performance and reproducibility. |

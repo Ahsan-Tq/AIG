@@ -23,7 +23,11 @@ AIG extracts explicit subject–predicate–object claims from cited evidence. S
 
 ## Sandbox boundary
 
-Sandbox turns descriptions into validated, saved world specifications. A language model proposes a constrained plan and Python constructs the grid and interaction rules. The builder supports six presets and composes ordinary places from indoor or outdoor surfaces, layouts and typed props. New worlds persist a heightmap, routes, watercourses and room boundaries where applicable. Local checks compare these layers with the requested features and spatial relations before a save. Reopening a scenario reads the original snapshot. Phaser draws the stored grid, agent, objects and target as an inspectable isometric scene. The agent stays at its starting position and takes no actions. See the [roadmap](ROADMAP.md) for planned simulation work.
+Phase 3.4.1 introduces World 01, a handcrafted 64 × 64 school. The approved scope covers one campus in a planned collection of ten. AIG moves and acts under direct player commands. Local rules govern residents, the school timetable, weather, lights, bells and incidents. Every classroom, the library, computer lab, staff room and cafeteria have walkable routes through the hallway. The main entrance leads to the courtyard and playground.
+
+AIG has a schema for initial traits, temporary emotional state and longer-term development. All three layers start empty. Future work may evaluate discovery, learning, experimentation and successful application of evidence. School currently makes no decisions for AIG, assigns no rewards and writes no experience to research memory.
+
+The previous scenario builder remains available through its backend API. Saved snapshots open in the read-only Phaser archive. They stay separate from the live school session.
 
 ## Demonstration target
 

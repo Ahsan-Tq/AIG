@@ -66,7 +66,7 @@ export function WorldView({scenario,back,inspector}:{scenario:Scenario;back:()=>
   return <section className="world" aria-label="Scenario viewer"
     onKeyDown={e=>{if(e.key==='Escape') tools.current?.select(null)}}>
     <div className="row world-toolbar">
-      <button onClick={back}><ArrowLeft/>Scenario generator</button>
+      <button onClick={back}><ArrowLeft/>Scenario archive</button>
       <button aria-expanded={debug} onClick={()=>show(!debug)}><Braces/>Specification</button>
     </div>
     {debug && inspector(()=>show(false))}
