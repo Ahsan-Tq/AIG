@@ -1,3 +1,4 @@
+import {crop} from './sheet.ts'
 import {atlas, floors, px as projectX, py} from './art.ts'
 import {N,at,xOf,yOf,type Walker,type Item} from './model.ts'
 import {Session,stepTime,travel} from './simulation.ts'
@@ -21,6 +22,7 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
   let w=0,h=0,frame=0,dirty=true,hover=-1,drag:Point|undefined,down:Point|undefined
   let last=performance.now(),update=0,acc=0
   let hits:Item[]=[]
+  const hitImages=new Map<Item,HTMLCanvasElement>()
   const resize=new ResizeObserver(()=>{
     w=canvas.width=canvas.clientWidth
     h=canvas.height=canvas.clientHeight
@@ -57,6 +59,12 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     const x=(e.offsetX-w/2)/cam.z+cam.x,y=(e.offsetY-h/2)/cam.z+cam.y
     for(let j=hits.length-1;j>=0;j--){
       const o=hits[j],dx=Math.abs(x-px(o.cell)),dy=py(map,o.cell)-y
+      const sprite=hitImages.get(o)
+      if(sprite?.height===192){
+        const u=Math.floor(x-px(o.cell)+72),v=Math.floor(160-dy)
+        if(u>=0&&u<144&&v>=0&&v<192&&sprite.getContext('2d')!.getImageData(u,v,1,1).data[3]>64)return o.cell
+        continue
+      }
       const tall=['locker','door','cabinet','shelf','tree','board'].includes(o.type)
       if(dx<(tall?19:14)&&dy>=-6&&dy<(tall?42:18))return o.cell
     }
@@ -180,23 +188,8 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       }
       const p=vessel.aboard?bot:point(vessel.cell)
       c.save();c.translate(p.x,p.y+Math.sin(s.tick/6)*2)
-      c.fillStyle=vessel.kind==='Boat'?'#b56131':'#9aaac9'
-      c.beginPath();c.moveTo(-38,-10);c.lineTo(34,-6);c.lineTo(18,15);c.lineTo(-19,15);c.fill()
-      c.fillStyle='#f4e6c3';c.fillRect(-33,-9,66,5)
-      if(vessel.kind==='Boat'){
-        c.fillStyle='#6a3d28';c.fillRect(-25,-46,3,38)
-        c.fillStyle='#f4e6c3';c.beginPath();c.moveTo(-27,-44);c.lineTo(-43,-13);c.lineTo(-27,-13);c.fill()
-      }
-      if(vessel.kind==='Shuttle'){
-        for(const d of [-1,1]){
-          c.fillStyle='#98acc6';c.beginPath();c.moveTo(27,0);c.lineTo(-34,30*d);c.lineTo(-19,0);c.fill()
-          c.fillStyle='#455874';c.fillRect(-37,d*17-4,28,9)
-          c.fillStyle='#66e6ff';c.fillRect(-43,d*17-3,8,6)
-        }
-        c.fillStyle='#d4e6f2';c.fillRect(-26,-12,57,20)
-        c.fillStyle='#375176';c.fillRect(12,-10,17,13)
-        c.fillStyle='#92dcec';c.fillRect(14,-8,12,4)
-      }
+      const craft=crop(map.theme!,vessel.kind)
+      if(craft)c.drawImage(craft,-72,-160)
       c.restore()
       if(vessel.kind==='Boat'){
         c.fillStyle='#c8f3ff88'
@@ -207,7 +200,7 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       }
     }
     const queue:(Point&{image:HTMLCanvasElement;prop?:Item;person?:Walker;fade?:boolean})[]=[]
-    const visible=({x,y}:Point)=>Math.abs(x-cam.x)<w/2/z+58&&Math.abs(y-cam.y)<h/2/z+110
+    const visible=({x,y}:Point)=>Math.abs(x-cam.x)<w/2/z+58&&Math.abs(y-cam.y)<h/2/z+170
     for(const i of walls){
       const p=point(i)
       if(!visible(p))continue
@@ -244,21 +237,24 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       queue.push({...p,person:a,image:sprites.avatar(a,index%4,foot)})
     }
     map.residents.forEach(actor)
-    hits=[]
+    hits=[];hitImages.clear()
     queue.sort((a,b)=>a.y-b.y)
     for(const {x,y,image,prop,person,fade} of queue){
-      if(prop)hits.push(prop)
+      if(prop){hits.push(prop);hitImages.set(prop,image)}
       if(person)oval(x,y,12,'#21313e55')
-      if(fade&&live&&Math.abs(x-bot.x)<43&&y>bot.y-3&&y-bot.y<74)c.globalAlpha=.21
-      c.drawImage(image,Math.round(x)-52,Math.round(y)-100)
+      if(fade&&live&&Math.abs(x-bot.x)<43&&y>bot.y-3&&y-bot.y<(image.height===192?151:74))c.globalAlpha=.21
+      c.drawImage(image,Math.round(x)-image.width/2,Math.round(y)-(image.height===192?160:100))
       c.globalAlpha=1
       if(prop?.type==='apparatus'&&!s.outage){
         c.fillStyle=prop.state==='Broken'?'#ff4531':prop.state==='Testing'?'#ffce53':'#6affef'
         c.fillRect(x-5,y-14,10,3)
         if(prop.state==='Testing')oval(x,y-35,9+s.tick%18,'#7fffff46')
       }
+      if(prop?.type==='pump'||prop?.name==='Conveyor'){
+        c.fillStyle=prop.state==='Running'&&!s.outage?'#5bffab':'#da4831';c.fillRect(x-5,y-16,9,5)
+      }
       if(prop?.name==='Conveyor'&&prop.state==='Running'&&!s.outage){
-        c.fillStyle='#ffe063';c.fillRect(x-36+s.tick*2%63,y-22,10,7)
+        c.fillStyle='#ffe063';const phase=s.tick*2%60;c.fillRect(x-39+phase,y-48+phase/2,8,4)
       }
       if(prop?.type==='cascade'){
         for(let j=0;j<8;j++)oval(x-15+4*j,y-51+(s.tick*4+j*13)%56,3,'#e1fdff')

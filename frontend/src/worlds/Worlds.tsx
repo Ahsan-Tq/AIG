@@ -1,3 +1,6 @@
+import {installSheet} from './sheet'
+import {frames} from './frames'
+const artwork=new URL('./scenery.png',import.meta.url).href
 import {useEffect,useReducer,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,Bell,BellOff,ArrowUpRight,Focus,History,MapPin,Maximize,Minus,Pause,Play,Plus,RotateCcw,SlidersHorizontal,Terminal,X} from 'lucide-react'
 import {Scenarios} from '../Scenarios'
@@ -175,6 +178,26 @@ function Explore({active,def,back}:{active:boolean;def:WorldDefinition;back:()=>
 }
 
 export function Worlds({active}:{active:boolean}){
+  const [status,setStatus]=useState('loading')
+  useEffect(()=>{
+    const img=new Image()
+    let stopped=false
+    img.src=artwork
+    img.decode().then(()=>{
+      if(stopped)return
+      if(img.naturalWidth!==16*144||img.naturalHeight!==192*Math.ceil(frames.length/16))throw Error('Atlas mismatch')
+      installSheet(img)
+      previews.clear()
+      setStatus('ready')
+    }).catch(()=>{if(!stopped)setStatus('error')})
+    return ()=>{stopped=true}
+  },[])
+  if(!active&&status!=='ready')return null
+  if(status==='error')return <p role="alert">Sandbox artwork failed to load. Reload to retry.</p>
+  if(status!=='ready')return <p role="status">Loading world artwork…</p>
+  return <Gallery active={active}/>
+}
+function Gallery({active}:{active:boolean}){
   const [world,choose]=useState<WorldDefinition>()
 
   const last=useRef<string>('')

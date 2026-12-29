@@ -1,3 +1,11 @@
+# Image-based Sandbox scenery
+
+The previous version passed the catalog theme through to the painter, but art.ts used a shared tile function and dispatched most unmatched props to furniture() and the legacy sprite library. The old atlas was a map of programmatically painted canvases. Some finish records had no consumer, including Space where the hull branch returned first. The active server's initial index matched its previous production build.
+
+The original 151-frame scenery.png contains transparent 144 × 192 cells, 16 per row. The anchor is (72,160). Worlds.tsx waits for the Vite-versioned PNG to decode and checks dimensions before drawing cards or sessions. sheet.ts uses frames.ts for name, state and type lookups, caches crops and clears them when installing an image. art.ts draws floor regions and resolves the new frames before procedural fallbacks. view.ts keeps the existing depth queue and simulation cells, checks sprite alpha when picking props and draws vehicles at their moving anchors. Existing secondary props, actors, lighting and effects still use shared drawing code.
+
+The Warehouse proof included live selection of a tall rack. The ten-world release passed 56 frontend tests and the production build, including the existing large Phaser chunk warning. The served PNG matched the source hash. Every world opened and returned in the browser without console errors. Side-by-side captures used the same map renderer and fixed viewpoints with a Node Canvas harness. These are selected views, not exhaustive screenshots of every room or state. No simulation map, research provider or memory changes were made. Codex authored the original art offline without third-party visual assets.
+
 # Sandbox world art and environment pass
 
 The gallery and manual sessions use the same world factories and renderer. The new two-eyed sphere moves with the player, blinks and looks left or right. Hover over a tile or object for context. To see the disk from the station, choose Space → Travel to… → Observatory. To fly, return to the dock, board and choose Observation orbit.

@@ -1,3 +1,4 @@
+import {crop,objectFrame} from './sheet.ts'
 import {detail,finishes} from './materials.ts'
 import {pen,surface,random,type Pen} from '../sandbox/pixel.ts'
 import {sprite} from '../sandbox/sprites.ts'
@@ -89,7 +90,8 @@ export function floors(map:MapData,center?:{x:number;y:number}){
     const v=Math.floor(r()*10),key=floor+v
     if(floor==='void')continue
     if(center&&(Math.abs(px(i,N)-center.x)>673||Math.abs(py(map,i)-center.y)>490))continue
-    if(!cache.has(key))cache.set(key,tile(floor,v))
+    const ground=crop(map.theme??'School',floor==='deck'&&map.theme==='Warehouse'&&[46,52,60].includes(y)?'dock':floor,v%4)
+    if(!ground&&!cache.has(key))cache.set(key,tile(floor,v))
     ctx.save();ctx.translate(px(i,N),py(map,i))
     for(const d of [-1,1]){
       const next=d===1?(x===N-1?undefined:map.tiles[i+1]):map.tiles[i+N]
@@ -101,7 +103,8 @@ export function floors(map:MapData,center?:{x:number;y:number}){
         p.line(natural?'#ffdaa444':'#e1d7b9',0,16,32*d,0,natural?1:3)
       }
     }
-    ctx.drawImage(cache.get(key)!,-33,-17)
+    if(ground)ctx.drawImage(ground,39,143,66,34,-33,-17,66,34)
+    else ctx.drawImage(cache.get(key)!,-33,-17)
     if(floor==='ocean'){
       if([-N,N,-1,1].some(d=>map.tiles[i+d]&&map.tiles[i+d].floor!=='ocean')){
         p.poly('#52cabe',-32,0,0,-16,32,0,0,16)
@@ -119,7 +122,7 @@ export function floors(map:MapData,center?:{x:number;y:number}){
       }
     }
     if(map.theme==='Warehouse'&&(floor==='deck'||floor==='stone')){
-      if(x%6===3||y===45)p.line('#ffc239',-16,8,16,-8,3)
+      if(floor==='stone'&&(x%6===0||x%6===2))p.line('#ffcc44',16,8,-16,-8,3)
       if(y===52)p.line(x%2?ink:'#edaf28',-16,-8,16,8,10)
     }
     if(map.theme==='Mountain'&&floor==='stone'){
@@ -480,9 +483,9 @@ export function atlas(theme='School'){
   return {
     wall:(v:number,outside:boolean,sandstone:boolean,hull:boolean,zone:string)=>{
       const skin=theme!=='City'?theme:zone==='Market'?'Market':zone==='Gas station'?'Depot':theme
-      return get('wall'+v+outside+sandstone+hull+skin,c=>wall(pen(c),v,outside,sandstone,hull,skin))
+      return crop(skin,'wall',v%3)??get('wall'+v+outside+sandstone+hull+skin,c=>wall(pen(c),v,outside,sandstone,hull,skin))
     },
-    prop:(o:Item,power:boolean,v:number)=>get(o.type+o.state+power+v+o.name,c=>{if(!detail(pen(c),o,theme,v,power))furniture(c,o,power,v)}),
+    prop:(o:Item,power:boolean,v:number)=>objectFrame(theme,o,v)??get(o.type+o.state+power+v+o.name,c=>{if(!detail(pen(c),o,theme,v,power))furniture(c,o,power,v)}),
     avatar:(a:Walker,v:number,f:number)=>get(a.role+v+':'+f,c=>actor(pen(c),a.role,v,f))
   }
 }
