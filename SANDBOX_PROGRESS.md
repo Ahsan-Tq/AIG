@@ -9,7 +9,8 @@ The active checkout started at School. The development workspace already contain
 - 03 House — Connect furnished home, garage, garden and upstairs bedrooms. Passed the map checks in frontend/worlds.test.mjs. See house.ts.
 - 04 Forest — Add wooded trails, wildlife and walkable timber crossings. Passed the map checks in frontend/worlds.test.mjs. See forest.ts.
 - 05 Mountain — Connect the mountain trail to animated falls and a two-chamber cave. Passed the map checks in frontend/worlds.test.mjs. See mountain.ts.
+- 06 Archipelago — Validate boat landings, shelters, salvage and return trips on both islands. Passed the map checks in frontend/worlds.test.mjs. See archipelago.ts.
 
 ## Current
 
-Remaining in order — Archipelago, Desert, City, Warehouse, Space
+Remaining in order — Desert, City, Warehouse, Space

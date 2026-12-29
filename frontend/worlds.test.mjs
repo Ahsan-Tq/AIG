@@ -62,6 +62,11 @@ for(const w of worlds.slice(1))test(w.title,()=>{
         go(port);assert.ok(s.transfer())
         const side=port%m.size<64?'West':'East'
         const shore=s.aig.cell
+        if(side==='West'){
+          assert.ok(s.request([...m.objects.values()].find(o=>o.type==='wreck'),'Survey'))
+          for(let i=0;i<300;i++)s.step()
+          assert.equal(s.selected.state,'Surveyed')
+        }
         go(m.places[side+' shelter'])
         const bed=[...m.objects.values()].find(o=>o.type==='bed'&&o.properties.zone.startsWith(side))
         assert.ok(s.request(bed,'Make'));for(let i=0;i<100;i++)s.step()
@@ -115,8 +120,9 @@ test('world-specific events change the simulation locally',()=>{
       case 'Mountain':
         s.trigger('Rockfall');assert.equal(traversable(m,find('barrier').cell),false);break
       case 'Archipelago':{
-        const p=find('crate').cell
-        s.trigger('Drift');assert.notEqual(find('crate').cell,p);break
+        const flotsam=[...m.objects.values()].find(o=>o.name==='Flotsam')
+        const p=flotsam.cell
+        s.trigger('Drift');assert.notEqual(flotsam.cell,p);break
       }
       case 'Desert':
         s.trigger('Sandstorm');assert.equal(s.weather,'Sandstorm');break
