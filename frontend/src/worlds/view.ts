@@ -171,7 +171,7 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
         oval(p.x+angle*15,p.y+6,shadow*1.25,'#18344538')
       }
       oval(p.x-3,p.y+3,shadow,'#22344740')
-      queue.push({...p,image:sprites.prop(o,!s.outage,o.cell%4),prop:o,fade:true})
+      queue.push({...p,image:sprites.prop(o,!s.outage,(o.type==='car'?Number(o.id.split('-')[1]):o.cell)%4),prop:o,fade:true})
     }
     for(const i of s.aig.route)oval(px(i),py(map,i),4,'#fffce2')
     for(const i of [hover,s.selected?.cell]){

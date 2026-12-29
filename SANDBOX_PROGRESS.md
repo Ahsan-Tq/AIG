@@ -11,7 +11,8 @@ The active checkout started at School. The development workspace already contain
 - 05 Mountain — Connect the mountain trail to animated falls and a two-chamber cave. Passed the map checks in frontend/worlds.test.mjs. See mountain.ts.
 - 06 Archipelago — Validate boat landings, shelters, salvage and return trips on both islands. Passed the map checks in frontend/worlds.test.mjs. See archipelago.ts.
 - 07 Desert — Add sandstone interiors, market square and dune travel. Passed the map checks in frontend/worlds.test.mjs. See desert.ts.
+- 08 City — Connect city interiors and roadside fuel pumps with local traffic. Passed the map checks in frontend/worlds.test.mjs. See city.ts.
 
 ## Current
 
-Remaining in order — City, Warehouse, Space
+Remaining in order — Warehouse, Space

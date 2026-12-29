@@ -95,7 +95,12 @@ export function floors(map:MapData,center?:{x:number;y:number}){
         p.line('#efb875',-32*d,-9,0,16*d-9)
       }
     }
-    if(floor==='road'&&(x%5<3&&y%8===0))p.line(ivory,-15,-8,15,8,2)
+    if(map.tiles[i].zone==='Avenue'&&x===46&&y%5<3)p.line(ivory,-15,8,15,-8,2)
+    if(map.tiles[i].zone==='Boulevard'){
+      if(x===53||x===39)p.line(white,-13,7,14,-7,6)
+      else if(y===48&&x%5<3)p.line(ivory,-15,-8,15,8,2)
+    }
+    if(map.tiles[i].zone==='Parking'&&x<=37&&x%5===2&&y%12<6)p.line(ivory,-16,8,16,-8,2)
     if(floor==='rubber'&&(y===51||y===55||x===41||x===54)){
       const d=y===51||y===55?1:-1
       p.line('#fff3d1',-16,-8*d,16,8*d,2)
@@ -201,14 +206,26 @@ function furniture(ctx:Ctx,o:Item,powered:boolean,v:number){
     ctx.drawImage(sprite(asset,v,finish),-40*scale,-70*scale,80*scale,80*scale)
   }
   if(k==='stairs'){for(let j=0;j<6;j++)prism(p,-17+j*6,10-j*3,13,5+j*5,timber);return}
-  if(k==='bed'||k==='sofa'||k==='car'){
-    prism(p,0,11,27,k==='car'?20:12,k==='bed'?timber:navy)
-    prism(p,0,k==='car'?-9:-2,19,10,k==='car'?navy:['#fff9dd','#c45b45','#923540'])
-    if(k==='car')for(const x of [-15,15])oval(ink,x,-2,7,8)
-    else box(ivory,-15,-28,15,7)
+  if(k==='car'){
+    const paint=[navy,timber,['#f49a7a','#cd5541','#933024'],['#f1f4ea','#bccbce','#7d9aa1']][v]
+    prism(p,0,12,29,15,paint);prism(p,0,-6,19,10,navy)
+    line('#99d6da',-17,-23,0,-14,4);line('#f6e2b4',-24,-11,-20,-9,3)
+    for(const x of [-19,-6,7,20]){oval(ink,x,10-Math.abs(x)/2,5,6);oval(steel,x,10-Math.abs(x)/2,2,3)}
     return
   }
-  if(k==='apparatus'||k==='appliance'||k==='pump'){
+  if(k==='pump'){
+    prism(p,0,9,15,32,['#f7ae87','#db533b','#973932'])
+    box(ink,-12,-27,23,10);box(o.state==='Running'?'#91ffbe':white,-10,-25,18,5)
+    line(ink,13,-27,19,-18,3);line(ink,19,-18,19,-4,3);line(ink,19,-4,12,-9,3)
+    return
+  }
+  if(k==='bed'||k==='sofa'){
+    prism(p,0,11,27,12,k==='bed'?timber:navy)
+    prism(p,0,-2,19,10,['#fff9dd','#c45b45','#923540'])
+    box(ivory,-15,-28,15,7)
+    return
+  }
+  if(k==='apparatus'||k==='appliance'){
     prism(p,0,10,21,26,navy)
     box(ink,-14,-21,12,9);box(o.state==='Broken'?'#ea5348':powered&&['Testing','Running'].includes(o.state)?'#57fcce':ivory,-12,-19,8,4)
     if(k==='apparatus')for(const x of [-9,0,9]){

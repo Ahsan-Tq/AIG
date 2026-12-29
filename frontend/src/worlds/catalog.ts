@@ -17,3 +17,5 @@ import {archipelago} from './archipelago.ts'
 register('Archipelago','Sail between two islands and search the wreck.',archipelago,128*61+54)
 import {desert} from './desert.ts'
 register('Desert','Explore a sandstone village beyond the dunes.',desert,128*63+64)
+import {city} from './city.ts'
+register('City','Cross busy streets to the market and fuel station.',city,96*52+66)
