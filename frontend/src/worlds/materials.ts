@@ -5,6 +5,7 @@ import type {Item} from './model.ts'
 export const finishes:Record<string,[string,string,string,string,number]>={
   Laboratory:['#e2f5fa','#80b6c5','#497387','#24687a',47],
   House:['#fff1d4','#efd8b4','#c39a77','#835443',42],
+  Forest:['#d2bd89','#855839','#573c30','#476843',38],
   School:['#ffdfaf','#bf694c','#88423b','#447574',43],
 }
 export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
@@ -54,6 +55,18 @@ export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
       oval(ink,0,0,10,5);box('#987449',-2,-47,4,46)
       poly('#e8a765',-14,-34,-9,-53,9,-53,14,-34)
       oval('#fff4bb',0,-34,14,5);oval('#ffdd94',0,-53,9,4)
+      return true
+    }
+  }
+  if(theme==='Forest'){
+    if(k==='tree'&&v!==3){
+      const c=[['#193f35','#246447','#4b9153','#94be54'],['#384c32','#778336','#b79c35','#edbf56'],['#1c3537','#23584d','#387868','#649968']][v]
+      oval('#213a3244',6,2,32,12)
+      box('#503732',-5,-60,10,62);box('#aa6a40',-4,-52,3,52)
+      for(const x of [-21,21])line('#5f4030',0,-19,x,-44,5)
+      for(const [x,y,r] of [[0,-43,26],[-17,-45,18],[14,-53,21],[-4,-70,20]]){
+        for(let j=0;j<4;j++)oval(c[j],x-j*2,y-j*4,r-j*4,r-6-j*3)
+      }
       return true
     }
   }

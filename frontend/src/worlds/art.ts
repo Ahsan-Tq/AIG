@@ -102,15 +102,20 @@ export function floors(map:MapData,center?:{x:number;y:number}){
       }
     }
     ctx.drawImage(cache.get(key)!,-33,-17)
+    if(map.theme==='Forest'&&floor==='grass'){
+      const shade=Math.sin(x*.37)+Math.cos(y*.43)
+      p.poly(shade<0?'#1b715954':'#17443936',-32,0,0,-16,32,0,0,16)
+      for(let j=0;j<4;j++)p.line('#e1e77788',v,6,v+j*3-6,1-j,2)
+    }
     if(map.theme==='Laboratory'&&['hall','tile','linoleum'].includes(floor)){
       p.poly('#6499c591',-32,0,0,-16,32,0,0,16)
       if(y===28||y===34)p.line('#faf8b0',-16,-8,16,8,4)
     }
     if(floor==='deck'){
       for(const d of [-1,1])if(map.tiles[i+d*N]?.floor==='water'){
-        p.box('#593928',-16*d-2,-10+8*d,5,13)
-        p.line('#87512e',-32*d,-8,0,16*d-8,3)
-        p.line('#efb875',-32*d,-9,0,16*d-9)
+        for(const a of [0,1])p.box('#593928',-32*d*a-2,16*d*(1-a)-17,5,19)
+        p.line('#87512e',-32*d,-14,0,16*d-14,4)
+        p.line('#efb875',-32*d,-16,0,16*d-16)
       }
     }
     if(map.tiles[i].zone==='Avenue'&&x===46&&y%5<3)p.line(ivory,-15,8,15,-8,2)

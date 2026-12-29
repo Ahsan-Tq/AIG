@@ -12,7 +12,7 @@ export function forest(){
     t.level=Math.round((4+2*Math.sin(x/7)+2*Math.cos(y/9))*Math.min(1,Math.abs(x-46)/16))
     if(river||brook){t.floor=trail?'deck':'water';t.zone=trail?'Timber bridge':'Stream';t.blocked=!trail;t.level=trail?1:0}
     else if(trail)t.floor='trail'
-    else if(!clearing&&r()<.23)add(r()<.8?'tree':'bush',x,y,'Woodland grove')
+    else if(!clearing&&r()<.31)add(r()<.8?'tree':'bush',x,y,'Woodland grove')
   }
   for(const [name,x,y] of [['Fern hollow',27,50],['North glade',73,20],['Orchard',75,75],['West camp',20,18]] as const){
     place(name,x,y);add('resource',x+2,y,'Wild berries','Ripe');add('flowers',x-2,y,'Meadow')
@@ -22,6 +22,7 @@ export function forest(){
     add('flowers',x+1,y,'Foxgloves')
     add('rock',x-1,y,'Mossy boulder')
   }
+  for(const [x,y] of [[18,17],[19,15],[25,49],[30,51],[71,19],[76,78]])add('flowers',x,y,'Lupines')
   const crossing=m.tiles.findIndex((t,i)=>t.floor==='deck'&&i>96*40)
   m.places['Timber bridge']=crossing
   m.spawn=id(27,50)
