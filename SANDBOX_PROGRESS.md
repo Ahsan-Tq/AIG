@@ -13,7 +13,8 @@ The active checkout started at School. The development workspace already contain
 - 07 Desert — Add sandstone interiors, market square and dune travel. Passed the map checks in frontend/worlds.test.mjs. See desert.ts.
 - 08 City — Connect city interiors and roadside fuel pumps with local traffic. Passed the map checks in frontend/worlds.test.mjs. See city.ts.
 - 09 Warehouse — Add warehouse receiving, worker routes and mezzanine access. Passed the map checks in frontend/worlds.test.mjs. See warehouse.ts.
+- 10 Space — Add station modules and shuttle travel with orbital hazards. Passed the map checks in frontend/worlds.test.mjs. See space.ts.
 
 ## Current
 
-Remaining in order — Space
+Browser and final regression review.

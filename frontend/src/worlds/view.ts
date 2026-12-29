@@ -144,7 +144,16 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
         c.fillStyle='#6a3d28';c.fillRect(-25,-46,3,38)
         c.fillStyle='#f4e6c3';c.beginPath();c.moveTo(-27,-44);c.lineTo(-43,-13);c.lineTo(-27,-13);c.fill()
       }
-      if(vessel.kind==='Shuttle'){c.fillStyle='#66c1ff';c.fillRect(-44,0,12,6);c.fillRect(-15,-21,32,14)}
+      if(vessel.kind==='Shuttle'){
+        for(const d of [-1,1]){
+          c.fillStyle='#98acc6';c.beginPath();c.moveTo(27,0);c.lineTo(-34,30*d);c.lineTo(-19,0);c.fill()
+          c.fillStyle='#455874';c.fillRect(-37,d*17-4,28,9)
+          c.fillStyle='#66e6ff';c.fillRect(-43,d*17-3,8,6)
+        }
+        c.fillStyle='#d4e6f2';c.fillRect(-26,-12,57,20)
+        c.fillStyle='#375176';c.fillRect(12,-10,17,13)
+        c.fillStyle='#92dcec';c.fillRect(14,-8,12,4)
+      }
       c.restore()
       if(vessel.kind==='Boat'){
         c.fillStyle='#c8f3ff88'
@@ -160,7 +169,7 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       const p=point(i)
       if(!visible(p))continue
       const outer=!!map.tiles[i].exterior
-      queue.push({...p,image:sprites.wall((xOf(i)+yOf(i))%6,outer,outer&&map.tiles[i].floor==='court'),fade:true})
+      queue.push({...p,image:sprites.wall((xOf(i)+yOf(i))%6,outer,outer&&map.tiles[i].floor==='court',!!map.gravity),fade:true})
     }
     for(const o of map.objects.values()){
       const p=point(o.cell)
