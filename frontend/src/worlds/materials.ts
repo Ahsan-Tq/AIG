@@ -8,6 +8,7 @@ export const finishes:Record<string,[string,string,string,string,number]>={
   Forest:['#d2bd89','#855839','#573c30','#476843',38],
   Mountain:['#dce2e1','#989593','#595c69','#524d54',51],
   Archipelago:['#ffe49a','#c48550','#875639','#408481',35],
+  Desert:['#ffdfa3','#d88e4e','#a76236','#9a4933',44],
   School:['#ffdfaf','#bf694c','#88423b','#447574',43],
 }
 export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
@@ -102,6 +103,29 @@ export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
       line('#582f21',-8,-9,9,-63,6);line('#efbc79',-7,-9,10,-63,2)
       poly('#e4cd98',10,-59,26,-35,19,-39,23,-26,5,-36)
       line('#ad7741',-36,-22,2,-14,5)
+      return true
+    }
+  }
+  if(theme==='Desert'){
+    if(k==='door'){
+      oval('#ffdb95',0,-32,20,20);box('#ffdb95',-20,-33,40,36)
+      oval(ink,0,-31,14,15);box(ink,-14,-31,28,35)
+      if(o.state!=='Open'){
+        oval('#854629',0,-30,12,13);box('#884d2a',-12,-30,24,33)
+        for(let x=-9;x<12;x+=6)box('#69371e',x,-30,2,33)
+        box('#efc36a',6,-17,4,4)
+      }
+      return true
+    }
+    if(k==='counter'){
+      for(const x of [-24,22])box('#72432b',x,-50,4,52)
+      box('#9d532c',-25,-21,50,23);box('#eab36a',-28,-25,56,6)
+      for(let j=-3;j<4;j++){
+        oval(j%2?'#98ad45':'#c44025',j*7,-29,4,5)
+        const x=j*9
+        poly(j%2?'#c43e32':white,x-5,-63,x+4,-63,x+7,-42,x-2,-42)
+        oval(j%2?'#ac2a1c':'#efd2ab',x+2,-42,4,4)
+      }
       return true
     }
   }

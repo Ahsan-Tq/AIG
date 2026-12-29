@@ -20,7 +20,7 @@ register('Mountain','Climb past the falls and enter the crystal cave.',mountain,
 import {archipelago} from './archipelago.ts'
 register('Archipelago','Sail between two islands and search the wreck.',archipelago,128*62+37)
 import {desert} from './desert.ts'
-register('Desert','Explore a sandstone village beyond the dunes.',desert,128*63+64)
+register('Desert','Explore a sandstone village beyond the dunes.',desert,128*63+60)
 import {city} from './city.ts'
 register('City','Cross busy streets to the market and fuel station.',city,96*52+66)
 import {warehouse} from './warehouse.ts'

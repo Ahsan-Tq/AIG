@@ -175,10 +175,11 @@ function wall(p:Pen,v:number,outer:boolean,sandstone:boolean,hull:boolean,theme:
   }
   const style=finishes[theme]
   if(style){
-    const h=style[4]
+    const h=style[4]+(sandstone?(outer?14:0):0)
     prism(p,0,16,32,h,style.slice(0,3).map(String))
     for(const d of [-1,1]){
       const X=d*32
+      if(sandstone&&v%2===0)box('#efbe7b',-6,9-h,12,10)
       if(theme==='School'||sandstone)for(let y=10;y>16-h;y-=7){
         line('#522e3255',0,y,X,y-16)
         for(let a=y%2?6:14;a<32;a+=16)line('#63363066',a*d,y-a/2,a*d,y-a/2+6)

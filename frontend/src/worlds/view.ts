@@ -169,8 +169,8 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     for(const i of walls){
       const p=point(i)
       if(!visible(p))continue
-      const outer=!!map.tiles[i].exterior
-      queue.push({...p,image:sprites.wall((xOf(i)+yOf(i))%6,outer,outer&&map.tiles[i].floor==='court',!!map.gravity),fade:true})
+      const outer=map.theme==='Desert'?map.tiles[i].zone.charCodeAt(6)%2===1:!!map.tiles[i].exterior
+      queue.push({...p,image:sprites.wall((xOf(i)+yOf(i))%6,outer,map.theme==='Desert',!!map.gravity),fade:true})
     }
     for(const o of map.objects.values()){
       const p=point(o.cell)
@@ -249,6 +249,13 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       for(let j=0;j<9;j++)oval((j*347+s.tick*.6)%(w+600)-300,j*151%h,245,'#37486644')
       c.globalAlpha=mist*.46
       c.fillStyle=map.theme==='Desert'?'#d39551':'#bbc8d1';c.fillRect(0,0,w,h)
+      if(map.theme==='Desert'){
+        c.fillStyle='#fff1b4'
+        for(let j=0;j<140;j++){
+          c.globalAlpha=mist*.45+.07
+          c.fillRect((j*197+s.tick*6)%w,j*137%h+4*Math.sin(j+s.tick/7),20,2)
+        }
+      }
       c.globalAlpha=wet
       if(wet>.01){
         const snow=s.weather==='Snow'

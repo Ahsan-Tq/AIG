@@ -10,12 +10,20 @@ export function desert(){
   area(37,38,55,52,'sand','Bazaar',2)
   for(const x of [42,55,68,81])for(const y of [42,56,72]){
     if(y===56&&(x===55||x===68))continue
-    room('House '+x+'-'+y,x,y,10,11,'court')
-    for(let a=x;a<x+10;a++)for(let b=y;b<y+11;b++)m.tiles[id(a,b)].exterior=true
+    const w=9+(x+y)%3,h=10+(x+2*y)%4
+    room('House '+x+'-'+y,x,y,w,h,'court',y===72)
+    if(w===11)for(let j=1;j<4;j++)m.tiles[id(x+4,y+j)].wall='y'
+    if(h===12||h===13)add('plant',x+2,y+h-2,'Courtyard aloe')
+    if(w===10)add('shelf',x+1,y+4,'Spice shelves')
+    for(let a=x;a<x+w;a++)for(let b=y;b<y+h;b++)m.tiles[id(a,b)].exterior=true
     add('cabinet',x+2,y+3,'Pottery','Closed','Clay bowls')
     add('table',x+3,y+6,'Low table')
-    add('lamp',x+7,y+8,'Oil lamp')
+    add('lamp',x+2,y+7,'Oil lamp')
     add('bed',x+7,y+3,'Sleeping mat','Unmade')
+  }
+  for(let y=40;y<88;y++){
+    const x=66+Math.round(Math.sin(y/6)*1.5)
+    for(let j=-1;j<=0;j++)if(m.tiles[id(x+j,y)].zone==='Bazaar')m.tiles[id(x+j,y)].floor='trail'
   }
   for(const x of [56,61,69,74])for(const y of [57,69])add('palm',x,y,'Date palm')
   area(62,62,5,5,'court','Square',2)
