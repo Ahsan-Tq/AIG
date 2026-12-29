@@ -26,4 +26,4 @@ register('City','Cross busy streets to the market and fuel station.',city,96*60+
 import {warehouse} from './warehouse.ts'
 register('Warehouse','Inspect deliveries and climb to the mezzanine.',warehouse,64*41+21)
 import {space} from './space.ts'
-register('Space','Pilot a shuttle from the station into orbit.',space,96*45+42)
+register('Space','Pilot a shuttle from the station into orbit.',space,96*41+74)

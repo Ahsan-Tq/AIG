@@ -13,11 +13,23 @@ export const finishes:Record<string,[string,string,string,string,number]>={
   Depot:['#fbf3d9','#bdcdd0','#798e98','#cb3e32',38],
   City:['#d9e6eb','#6995ac','#476780','#253e58',49],
   Warehouse:['#a4b4ba','#667788','#414957','#ffaa21',52],
+  Space:['#b3dafa','#677495','#31425a','#75ecff',46],
   School:['#ffdfaf','#bf694c','#88423b','#447574',43],
 }
 export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
   const {line,box,oval,poly}=p
   const k=o.type,n=o.name,ink='#233448',white='#f5f0dc'
+  if(k==='door'&&['Laboratory','Warehouse','Space'].includes(theme)){
+    for(const x of [-19,17])box('#304157',x,-48,5,50)
+    box('#95afbf',-19,-53,41,8)
+    if(o.state!=='Open'){
+      box('#527086',-14,-45,31,48)
+      for(let y=-41;y<1;y+=6)box('#7f99aa',-14,y,31,2)
+      if(theme!=='Warehouse')box('#142d48',-10,-38,23,12)
+    }
+    box(o.state==='Locked'?'#fa573e':'#94fff4',-9,-51,19,3)
+    return true
+  }
   if(theme==='School'&&k==='locker'){
     const c=['#26617a','#397f89','#42758c','#326676'][v]
     poly(ink,-18,-48,3,-58,18,-51,18,-1,0,8,-18,0)
@@ -173,6 +185,20 @@ export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
         }
       }
       if(k==='shelf')for(const x of [-25,21])box('#294762',x,-69,5,72)
+      return true
+    }
+  }
+  if(theme==='Space'){
+    if(n==='Telescope'){
+      for(const x of [-16,0,16])line('#92b3c7',0,-34,x,3,4)
+      line(ink,-19,-37,23,-61,23);line(white,-18,-37,20,-59,17)
+      oval('#37455d',23,-60,9,12);oval('#79e4ff',24,-61,6,8)
+      line('#e89943',-6,-51,2,-37,4)
+      return true
+    }
+    if(k==='lamp'){
+      oval(ink,0,0,12,5);box('#50718d',-6,-29,12,31)
+      box(power?'#94ffff':ink,-4,-25,8,17)
       return true
     }
   }

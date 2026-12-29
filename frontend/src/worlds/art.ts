@@ -87,7 +87,7 @@ export function floors(map:MapData,center?:{x:number;y:number}){
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
     const i=y*N+x,{floor,level}=map.tiles[i]
     const v=Math.floor(r()*10),key=floor+v
-    if(floor==='void'&&!map.vehicle)continue
+    if(floor==='void')continue
     if(center&&(Math.abs(px(i,N)-center.x)>673||Math.abs(py(map,i)-center.y)>490))continue
     if(!cache.has(key))cache.set(key,tile(floor,v))
     ctx.save();ctx.translate(px(i,N),py(map,i))
@@ -106,6 +106,13 @@ export function floors(map:MapData,center?:{x:number;y:number}){
       if([-N,N,-1,1].some(d=>map.tiles[i+d]&&map.tiles[i+d].floor!=='ocean')){
         p.poly('#52cabe',-32,0,0,-16,32,0,0,16)
         p.line('#edfff7',-14,2,12,-2,3)
+      }
+    }
+    if(map.theme==='Space'){
+      p.poly('#18305c99',-32,0,0,-16,32,0,0,16)
+      for(const d of [-1,1]){
+        p.line('#263a55',0,15,d*31,0,2)
+        if(map.tiles[i+d*N]?.floor==='void')p.line('#6eeaff',-d*32,0,0,d*16,4)
       }
     }
     if(map.theme==='Warehouse'&&(floor==='deck'||floor==='stone')){

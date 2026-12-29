@@ -20,6 +20,15 @@ export function space(){
     add('cabinet',x,y,'Storage pod','Closed','Backup batteries')
     add('computer',x+5,y,'Diagnostics','Powered')
   }
+  area(43,34,3,6,'hall','Skyway',2)
+  area(46,34,20,3,'hall','Skyway',2)
+  room('Observatory',65,31,9,10,'tile')
+  delete m.tiles[id(65,35)].wall
+  m.objects.delete(id(69,40));m.tiles[id(69,40)].wall='x'
+  add('door',65,35,'Observatory hatch','Closed')
+  add('apparatus',70,35,'Telescope','Ready')
+  add('computer',67,33,'Star charts','Powered')
+  for(const x of [49,55,61])add('lamp',x,34,'Guide light')
   m.spawn=id(41,45)
   place('Airlock',45,45);place('Observation orbit',74,44)
   m.vehicle={kind:'Shuttle',aboard:false,ports:[id(46,45)],cell:id(46,45)}

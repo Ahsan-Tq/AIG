@@ -122,12 +122,53 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     c.fillStyle='#141820e6';c.fillRect(x-half,y-15,half*2,20)
     c.textAlign='center';c.fillStyle='#fffcf0';c.fillText(text,x,y-1)
   }
+  function cosmos(){
+    c.fillStyle='#060719';c.fillRect(0,0,w,h)
+    for(let j=0;j<950;j++){
+      const x=((j*47.13-cam.x*.12)%w+w)%w,y=((j*j*13.67-cam.y*.1)%h+h)%h
+      c.fillStyle=j%19?'#adbde985':'#ffe4bc'
+      c.fillRect(x,y,j%19?1:2,j%19?1:2)
+    }
+  }
+  function blackHole(i:number){
+    if(Math.abs(px(i)-cam.x)>w/2/cam.z+300||Math.abs(py(map,i)-cam.y)>h/2/cam.z+220)return
+    c.save()
+    c.translate(px(i),py(map,i)-32)
+    c.rotate(-.23)
+    for(let j=12;j>0;j--){
+      oval(0,0,108+j*14,'#9a3e9b0a')
+      oval(0,0,158+j*9,'#fc55120b')
+    }
+    function ring(r:number,b:number,width:number,color:string){
+      c.strokeStyle=color;c.lineWidth=width;c.beginPath()
+      c.ellipse(0,0,r,b,0,0,Math.PI*2);c.stroke()
+    }
+    for(let j=0;j<28;j++)ring(121+j*5,18+j*.88,4,j%2?'#fe7e2690':'#ffbc5a90')
+    for(let j=0;j<22;j++)ring(92+j*2,90+j*2,3,j%2?'#ff772a75':'#ec441566')
+    ring(97,94,8,'#fff5be')
+    c.fillStyle='#020109';c.beginPath();c.arc(0,0,94,0,Math.PI*2);c.fill()
+    ring(90,90,2,'#ffc283')
+    for(let j=0;j<12;j++){
+      c.strokeStyle=j<4?'#fffadd':j<8?'#ffbc52':'#db491c99'
+      c.lineWidth=4;c.beginPath()
+      c.ellipse(0,-7,180+j*5,9+j*2,0,0,Math.PI);c.stroke()
+    }
+    for(let j=0;j<420;j++){
+      const a=j*13.49+s.tick*.018*(1+j%4),r=155+j%105
+      if(Math.sin(a)<0&&Math.abs(Math.cos(a)*r)<128)continue
+      c.fillStyle=j%4?'#fff6a779':'#ff7626'
+      c.fillRect(Math.cos(a)*r,Math.sin(a)*(r*.18)-5,3+j%9,2)
+    }
+    c.restore()
+  }
   let cloud=0,mist=0,wet=0
   function draw(bot:Point){
     c.resetTransform()
     c.fillStyle='#1c2023';c.fillRect(0,0,w,h)
+    if(map.gravity)cosmos()
     const z=cam.z,ox=Math.round(w/2-cam.x*z),oy=Math.round(h/2-cam.y*z)
     c.setTransform(z,0,0,z,ox,oy)
+    if(map.gravity)blackHole(map.gravity)
     c.drawImage(floor,-origin.x,-origin.y)
     const vessel=map.vehicle
     if(vessel){
@@ -175,6 +216,7 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     for(const o of map.objects.values()){
       const p=point(o.cell)
       if(!visible(p))continue
+      if(o.type==='singularity')continue
       if(o.name==='Crystal'&&o.state!=='Collected'){
         for(let j=1;j<=5;j++)oval(p.x,p.y,14*j,'#5cdaf11a')
       }
@@ -209,6 +251,11 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       if(fade&&live&&Math.abs(x-bot.x)<43&&y>bot.y-3&&y-bot.y<74)c.globalAlpha=.21
       c.drawImage(image,Math.round(x)-52,Math.round(y)-100)
       c.globalAlpha=1
+      if(prop?.type==='apparatus'&&!s.outage){
+        c.fillStyle=prop.state==='Broken'?'#ff4531':prop.state==='Testing'?'#ffce53':'#6affef'
+        c.fillRect(x-5,y-14,10,3)
+        if(prop.state==='Testing')oval(x,y-35,9+s.tick%18,'#7fffff46')
+      }
       if(prop?.name==='Conveyor'&&prop.state==='Running'&&!s.outage){
         c.fillStyle='#ffe063';c.fillRect(x-36+s.tick*2%63,y-22,10,7)
       }
@@ -300,7 +347,7 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     }
     if(map!==s.map){refresh();return}
     const bot=location(s.aig)
-    if(following){goal.x=bot.x;goal.y=bot.y-28}
+    if(following){goal.x=bot.x;goal.y=bot.y-28+(s.zone==='Observatory'?186:map.vehicle?.kind==='Shuttle'&&map.vehicle.aboard?90:0)}
     const ease=1-Math.exp(-dt*12)
     for(const k of ['x','y','z'] as const){
       if(cam[k]!==goal[k]){
