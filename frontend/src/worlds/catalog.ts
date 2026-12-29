@@ -5,3 +5,5 @@ function register(title:string,description:string,create:WorldDefinition['create
   worlds.push({id:String(worlds.length+1).padStart(2,'0'),title,description,create,preview})
 }
 
+import {laboratory} from './laboratory.ts'
+register('Laboratory','Run experiments and repair faulty instruments.',laboratory,64*21+24)

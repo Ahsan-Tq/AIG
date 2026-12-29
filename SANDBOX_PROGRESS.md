@@ -5,7 +5,8 @@ The active checkout started at School. The development workspace already contain
 ## Checks
 
 - 01 School — preserved the existing layout, shared controls and archive. The gallery draws actual world data into cropped previews and releases the rendering resources. Ten School tests passed.
+- 02 Laboratory — Commission laboratory rooms with scientists, technicians and timed instruments. Passed the map checks in frontend/worlds.test.mjs. See laboratory.ts.
 
 ## Current
 
-Next up are Laboratory, House, Forest, Mountain, Archipelago, Desert, City, Warehouse and Space.
+Remaining in order — House, Forest, Mountain, Archipelago, Desert, City, Warehouse, Space
