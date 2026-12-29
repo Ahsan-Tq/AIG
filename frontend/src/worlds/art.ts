@@ -102,6 +102,12 @@ export function floors(map:MapData,center?:{x:number;y:number}){
       }
     }
     ctx.drawImage(cache.get(key)!,-33,-17)
+    if(floor==='ocean'){
+      if([-N,N,-1,1].some(d=>map.tiles[i+d]&&map.tiles[i+d].floor!=='ocean')){
+        p.poly('#52cabe',-32,0,0,-16,32,0,0,16)
+        p.line('#edfff7',-14,2,12,-2,3)
+      }
+    }
     if(map.theme==='Mountain'&&floor==='stone'){
       p.poly('#40547b55',-32,0,0,-16,32,0,0,16)
       p.line('#d9dbdc66',v-19,0,v-6,-6,2)

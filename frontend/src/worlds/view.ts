@@ -158,9 +158,9 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       c.restore()
       if(vessel.kind==='Boat'){
         c.fillStyle='#c8f3ff88'
-        for(let j=0;j<520;j++){
-          const i=(j*137+Math.floor(s.tick/8))%map.tiles.length
-          if(map.tiles[i].floor==='ocean')c.fillRect(px(i),py(map,i),10,2)
+        for(let j=0;j<1200;j++){
+          const i=(j*137)%map.tiles.length
+          if(map.tiles[i].floor==='ocean')c.fillRect(px(i)+9*Math.sin(j+s.tick/12),py(map,i)+3*Math.cos(j+s.tick/9),9+7*Math.sin(j+s.tick/8),2)
         }
       }
     }

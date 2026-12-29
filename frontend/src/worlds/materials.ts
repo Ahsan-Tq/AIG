@@ -7,6 +7,7 @@ export const finishes:Record<string,[string,string,string,string,number]>={
   House:['#fff1d4','#efd8b4','#c39a77','#835443',42],
   Forest:['#d2bd89','#855839','#573c30','#476843',38],
   Mountain:['#dce2e1','#989593','#595c69','#524d54',51],
+  Archipelago:['#ffe49a','#c48550','#875639','#408481',35],
   School:['#ffdfaf','#bf694c','#88423b','#447574',43],
 }
 export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
@@ -79,6 +80,28 @@ export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
       poly('#716f7b',-7,-h,21,-15,3,11)
       poly('#f8faff',-19,30-h,-7,-h,13,15-h,19,34-h,2,22-h,-5,34-h,-11,24-h)
       line('#d1ccc4',-20,-13,-11,-43,3)
+      return true
+    }
+  }
+  if(theme==='Archipelago'){
+    if(k==='palm'){
+      const h=55+v*7
+      line('#623d28',0,0,9,-h,8)
+      for(let j=2;j<h;j+=6)line('#d9a15a',j*9/h-2,-j,j*9/h+2,-j-1,3)
+      for(const d of [-1,1])for(let j=-1;j<=1;j++){
+        const x=9+d*(32-Math.abs(j)*7),y=-h+j*17
+        poly(j===1?'#156349':'#358346',9,-h,x-d*11,y-12,x,y+5,x-d*11,y-3)
+        line('#a6cf44',9,-h,x-d*10,y-11,2)
+      }
+      oval('#774529',7,6-h,5,5);oval('#956038',14,5-h,4,5)
+      return true
+    }
+    if(k==='wreck'){
+      poly('#472f2b',-44,-21,38,-9,25,12,-23,6)
+      for(let x=-32;x<29;x+=9)line('#a76739',x,-15+v,x+5,4,6)
+      line('#582f21',-8,-9,9,-63,6);line('#efbc79',-7,-9,10,-63,2)
+      poly('#e4cd98',10,-59,26,-35,19,-39,23,-26,5,-36)
+      line('#ad7741',-36,-22,2,-14,5)
       return true
     }
   }

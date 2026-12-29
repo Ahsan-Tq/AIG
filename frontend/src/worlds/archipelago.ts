@@ -6,14 +6,20 @@ export function archipelago(){
   for(const cx of [31,97]){
     const name=cx===31?'West':'East'
     for(let y=0;y<128;y++)for(let x=0;x<128;x++){
-      const d=Math.hypot((x-cx)/26,(y-64)/40)
-      if(d>1+.04*Math.sin(y/4))continue
+      const west=cx===31
+      const u=(x-cx)/26,v=(y-64)/40
+      const a=Math.atan2(v,u)
+      const coast=west?1+.13*Math.sin(4*a)+.06*Math.sin(9*a):1-.16*Math.cos(3*a)+.08*Math.cos(7*a)
+      const d=Math.hypot(u+(west?.12:-.34)*v,v)/coast
+      if(d>1||(cx===31?x>56:x<72))continue
       const t=m.tiles[id(x,y)]
       t.zone=name+' island';t.floor=d>.82?'sand':'grass'
-      t.level=Math.round((1-d)*6)
-      if(Math.abs(y-64)>3&&Math.abs(y-51)>9&&r()<.08)add('palm',x,y,'Coconut palm')
+      t.level=Math.round((1-d)*(west?5:9))
+      if(!west&&u>.22&&d<.92){t.floor='stone';t.level+=4}
+      if(Math.hypot(u+.14,v-.37)<(west?.14:.21)){t.floor='water';t.blocked=true;continue}
+      if(Math.abs(y-64)>3&&Math.abs(y-51)>9&&r()<.13)add(west?'palm':x%2?'tree':'palm',x,y,west?'Coconut palm':'Island grove')
     }
-    room(name+' shelter',cx-6,46,13,12)
+    room(name+' shelter',cx-6,46,cx===31?13:16,12)
     add('bed',cx-3,49,'Cot','Unmade')
     add('well',cx+4,64,'Freshwater','Full')
     const d=cx===31?1:-1
