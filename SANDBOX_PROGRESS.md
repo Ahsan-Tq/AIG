@@ -12,7 +12,8 @@ The active checkout started at School. The development workspace already contain
 - 06 Archipelago — Validate boat landings, shelters, salvage and return trips on both islands. Passed the map checks in frontend/worlds.test.mjs. See archipelago.ts.
 - 07 Desert — Add sandstone interiors, market square and dune travel. Passed the map checks in frontend/worlds.test.mjs. See desert.ts.
 - 08 City — Connect city interiors and roadside fuel pumps with local traffic. Passed the map checks in frontend/worlds.test.mjs. See city.ts.
+- 09 Warehouse — Add warehouse receiving, worker routes and mezzanine access. Passed the map checks in frontend/worlds.test.mjs. See warehouse.ts.
 
 ## Current
 
-Remaining in order — Warehouse, Space
+Remaining in order — Space

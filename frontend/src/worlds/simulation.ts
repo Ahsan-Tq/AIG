@@ -207,7 +207,14 @@ export class Session {
     if(kind==='Alarm'){this.alarm=240;this.note('Orbital debris alert · reduced thrust');return true}
     if(kind==='Delivery'){
       const i=this.map.eventSites.bag.find(i=>!this.occupied(i)&&!this.map.objects.has(i))
-      if(i===undefined)return false
+      if(i===undefined){
+        const shipment=objects.find(o=>o.name==='Delivery'&&o.state==='Open')
+        if(!shipment){this.note('Receiving full · open a delivery for dispatch');return false}
+        this.map.objects.delete(shipment.cell)
+        if(this.selected===shipment)this.selected=undefined
+        this.note('Inspected shipment dispatched')
+        return true
+      }
       this.map.objects.set(i,item('crate',i,this.map.tiles[i].zone,'Delivery','Closed','New shipment'))
       this.note('Shipment received');return true
     }

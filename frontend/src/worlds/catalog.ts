@@ -19,3 +19,5 @@ import {desert} from './desert.ts'
 register('Desert','Explore a sandstone village beyond the dunes.',desert,128*63+64)
 import {city} from './city.ts'
 register('City','Cross busy streets to the market and fuel station.',city,96*52+66)
+import {warehouse} from './warehouse.ts'
+register('Warehouse','Inspect deliveries and climb to the mezzanine.',warehouse,64*36+31)
