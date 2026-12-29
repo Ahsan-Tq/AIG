@@ -10,7 +10,8 @@ The active checkout started at School. The development workspace already contain
 - 04 Forest — Add wooded trails, wildlife and walkable timber crossings. Passed the map checks in frontend/worlds.test.mjs. See forest.ts.
 - 05 Mountain — Connect the mountain trail to animated falls and a two-chamber cave. Passed the map checks in frontend/worlds.test.mjs. See mountain.ts.
 - 06 Archipelago — Validate boat landings, shelters, salvage and return trips on both islands. Passed the map checks in frontend/worlds.test.mjs. See archipelago.ts.
+- 07 Desert — Add sandstone interiors, market square and dune travel. Passed the map checks in frontend/worlds.test.mjs. See desert.ts.
 
 ## Current
 
-Remaining in order — Desert, City, Warehouse, Space
+Remaining in order — City, Warehouse, Space

@@ -123,9 +123,9 @@ export function floors(map:MapData,center?:{x:number;y:number}){
   }
   return ctx.canvas
 }
-function wall(p:Pen,v:number,outer:boolean){
+function wall(p:Pen,v:number,outer:boolean,sandstone:boolean){
   const {line,poly,box}=p
-  const c=outer?['#fcdeb0','#b06648','#934938']:['#fff1ce','#e3c99e','#baa88e']
+  const c=sandstone?['#ffe1a0','#d69253','#b67445']:outer?['#fcdeb0','#b06648','#934938']:['#fff1ce','#e3c99e','#baa88e']
   prism(p,0,16,32,39,c)
   for(const d of [-1,1]){
     const edge=d*32
@@ -365,7 +365,7 @@ export function atlas(){
     return cache.get(key)!
   }
   return {
-    wall:(v:number,outside:boolean)=>get('wall'+v+outside,c=>wall(pen(c),v,outside)),
+    wall:(v:number,outside:boolean,sandstone:boolean)=>get('wall'+v+outside+sandstone,c=>wall(pen(c),v,outside,sandstone)),
     prop:(o:Item,power:boolean,v:number)=>get(o.type+o.state+power+v+(o.type==='door'?o.name:''),c=>furniture(c,o,power,v)),
     avatar:(a:Walker,v:number,f:number)=>get(a.role+v+':'+f,c=>actor(pen(c),a.role,v,f))
   }

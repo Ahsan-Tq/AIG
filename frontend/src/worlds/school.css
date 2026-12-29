@@ -14,7 +14,7 @@ main:has(.campus){width:min(94%,1640px);padding-bottom:12px}
 .world-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(12px,1.3vw,24px)}
 .world-index .world-cover{position:relative;display:flex;flex-direction:column;gap:0;align-items:stretch;text-align:left;overflow:hidden;border-radius:6px;background:var(--surface);border:1px solid var(--line);padding-bottom:17px;transition:border-color .2s,background .2s}
 .world-index .world-cover:hover,.world-index .world-cover:focus-visible{background:#252528;color:var(--paper);border-color:#aaa}
-.world-cover canvas{display:block;width:100%;aspect-ratio:600/336;background:#252526}
+.world-cover canvas{display:block;width:100%;height:auto;aspect-ratio:600/336;background:#252526}
 .world-number{position:absolute;top:10px;left:10px;background:#141416e8;color:var(--paper);border:1px solid #ffffff40;padding:2px 7px;font-size:11px;letter-spacing:.08em;border-radius:3px}
 .world-name{display:flex;align-items:center;justify-content:space-between;font-size:17px;letter-spacing:-.035em;margin:13px 14px 4px}
 .world-name svg{color:#aaa}

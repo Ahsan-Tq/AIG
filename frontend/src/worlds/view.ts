@@ -160,7 +160,7 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       const p=point(i)
       if(!visible(p))continue
       const outer=!!map.tiles[i].exterior
-      queue.push({...p,image:sprites.wall((xOf(i)+yOf(i))%6,outer),fade:true})
+      queue.push({...p,image:sprites.wall((xOf(i)+yOf(i))%6,outer,outer&&map.tiles[i].floor==='court'),fade:true})
     }
     for(const o of map.objects.values()){
       const p=point(o.cell)
