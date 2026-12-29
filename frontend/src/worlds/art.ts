@@ -102,6 +102,11 @@ export function floors(map:MapData,center?:{x:number;y:number}){
       }
     }
     ctx.drawImage(cache.get(key)!,-33,-17)
+    if(map.theme==='Mountain'&&floor==='stone'){
+      p.poly('#40547b55',-32,0,0,-16,32,0,0,16)
+      p.line('#d9dbdc66',v-19,0,v-6,-6,2)
+      p.line('#282c4166',v-6,-6,v+7,-2,2)
+    }
     if(map.theme==='Forest'&&floor==='grass'){
       const shade=Math.sin(x*.37)+Math.cos(y*.43)
       p.poly(shade<0?'#1b715954':'#17443936',-32,0,0,-16,32,0,0,16)

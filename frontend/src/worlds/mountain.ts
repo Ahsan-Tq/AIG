@@ -1,19 +1,23 @@
 import {build,link} from './builder.ts'
 import {random} from '../sandbox/pixel.ts'
 export function mountain(){
-  const {m,id,add,place}=build(96,'stone','Ridge',['Rockfall'],['Clear','Fog','Storm'])
+  const {m,id,add,place}=build(96,'stone','Ridge',['Rockfall'],['Clear','Fog','Snow','Storm'])
   const r=random(5)
   for(let y=0;y<96;y++)for(let x=0;x<96;x++){
     const t=m.tiles[id(x,y)],d=Math.hypot(x-48,y-36)
     t.level=Math.max(0,13-Math.floor(d/4))
+    const peak=Math.min(Math.hypot(x-40,y-36),Math.hypot(x-59,y-42))
+    t.level+=Math.max(0,Math.round(8-peak))
     if(t.level>10)t.floor='snow'
     const river=Math.abs(x-50-Math.round(4*Math.sin(y/8)))<2
     const trail=Math.abs(x-32-Math.round(9*Math.cos(y/7)))<3||[24,54,77].some(j=>Math.abs(y-j)<2)
     if(river){t.floor=trail?'deck':'water';t.blocked=!trail}
     else if(trail)t.floor='trail'
     else if(x<22&&y>28&&y<52){t.level+=5;t.blocked=true}
+    else if(peak<2||peak<7&&x%3===0&&y%3===0)add('rock',x,y,'Crag')
     else if(r()<.08&&x%5!==0)add(y>60?'tree':'rock',x,y,'Outcrop')
   }
+  for(let y=45;y<52;y++)for(let x=45;x<55;x++)m.tiles[id(x,y)].level+=Math.max(0,3-Math.abs(y-48))
   for(const x of [48,49,50])add('cascade',x,50,'Falls')
   for(const y of [48,52,55])for(const x of [27,31]){
     if(!m.objects.has(id(x,y)))add('rock',x,y,'Cave arch')

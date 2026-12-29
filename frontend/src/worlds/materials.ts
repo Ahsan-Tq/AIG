@@ -6,6 +6,7 @@ export const finishes:Record<string,[string,string,string,string,number]>={
   Laboratory:['#e2f5fa','#80b6c5','#497387','#24687a',47],
   House:['#fff1d4','#efd8b4','#c39a77','#835443',42],
   Forest:['#d2bd89','#855839','#573c30','#476843',38],
+  Mountain:['#dce2e1','#989593','#595c69','#524d54',51],
   School:['#ffdfaf','#bf694c','#88423b','#447574',43],
 }
 export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
@@ -67,6 +68,17 @@ export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
       for(const [x,y,r] of [[0,-43,26],[-17,-45,18],[14,-53,21],[-4,-70,20]]){
         for(let j=0;j<4;j++)oval(c[j],x-j*2,y-j*4,r-j*4,r-6-j*3)
       }
+      return true
+    }
+  }
+  if(theme==='Mountain'){
+    if(n==='Crag'){
+      const h=65+v*8
+      poly('#424858',-34,-4,-7,-h,13,-h+15,34,-3,0,14)
+      poly('#9b9694',-34,-4,-7,-h,3,-12,-15,7)
+      poly('#716f7b',-7,-h,21,-15,3,11)
+      poly('#f8faff',-19,30-h,-7,-h,13,15-h,19,34-h,2,22-h,-5,34-h,-11,24-h)
+      line('#d1ccc4',-20,-13,-11,-43,3)
       return true
     }
   }
