@@ -1,0 +1,7 @@
+import {catalog as school} from './school.ts'
+import type {WorldDefinition} from './model.ts'
+export const worlds:WorldDefinition[]=[...school]
+function register(title:string,description:string,create:WorldDefinition['create'],preview:number){
+  worlds.push({id:String(worlds.length+1).padStart(2,'0'),title,description,create,preview})
+}
+

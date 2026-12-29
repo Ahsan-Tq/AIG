@@ -1,16 +1,22 @@
-import {atlas, floors, origin, px, py} from './art'
-import {N,at,xOf,yOf,type Walker,type Item} from './model'
-import {Session,stepTime,travel} from './simulation'
+import {atlas, floors, px as projectX, py} from './art.ts'
+import {N,at,xOf,yOf,type Walker,type Item} from './model.ts'
+import {Session,stepTime,travel} from './simulation.ts'
 
 type Point={x:number;y:number}
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(n,b))
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 
 export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefined,refresh:()=>void){
-  const {map}=s,c=canvas.getContext('2d',{alpha:false})!,floor=floors(map),sprites=atlas()
+  const {map}=s,c=canvas.getContext('2d',{alpha:false})!,sprites=atlas()
+  const N=map.size??64,origin={x:N*32+32,y:144},px=(i:number)=>projectX(i,N)
+  const at=(x:number,y:number)=>y*N+x,xOf=(i:number)=>i%N,yOf=(i:number)=>Math.floor(i/N)
+  const levels=[...new Set(map.tiles.map(t=>t.level))].sort((a,b)=>b-a)
   const point=(i:number)=>({x:px(i),y:py(map,i)})
   const walls=map.tiles.flatMap((t,i)=>t.wall?[i]:[])
   const live=preview===undefined
+  const center=live?undefined:point(preview)
+  const floor=floors(map,center)
+  if(center){origin.x=640-center.x;origin.y=448-center.y}
   let following=live, goal={...point(preview??s.aig.cell),z:live?1:.68},cam={...goal}
   let w=0,h=0,frame=0,dirty=true,hover=-1,drag:Point|undefined,down:Point|undefined
   let last=performance.now(),update=0,acc=0
@@ -20,15 +26,14 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     h=canvas.height=canvas.clientHeight
     c.imageSmoothingEnabled=false
     dirty=true
-    if(!live){
-      cam.z=goal.z=w<650?.43:.66
-      cam.x=goal.x=px(preview!)-w*.17/goal.z
-      cam.y=goal.y=py(map,preview!)-48
-      cancelAnimationFrame(frame)
-      frame=requestAnimationFrame(loop)
-    }
   })
-  resize.observe(canvas)
+  if(live)resize.observe(canvas)
+  else {
+    w=canvas.width;h=canvas.height
+    c.imageSmoothingEnabled=false
+    cam.z=goal.z=.58
+    cam.y=goal.y=cam.y-22
+  }
   function zoom(factor:number,x=w/2,y=h/2){
     const z=clamp(goal.z*factor,.1,2.5)
     if(!following){
@@ -40,12 +45,12 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
   function follow(reset=false){following=true;if(reset||goal.z<.52)goal.z=1}
   function fit(){
     following=false
-    goal={x:0,y:1008,z:Math.min(w/4230,h/2220)}
+    goal={x:0,y:N*16-16,z:Math.min(w/(N*64+128),h/(N*32+180))}
   }
   function pan(dx:number,dy:number){
     following=false
-    goal.x=clamp(goal.x+dx/goal.z,-2030,2030)
-    goal.y=clamp(goal.y+dy/goal.z,0,2048)
+    goal.x=clamp(goal.x+dx/goal.z,-N*32,N*32)
+    goal.y=clamp(goal.y+dy/goal.z,-120,N*32)
   }
   function pick(e:PointerEvent){
     const x=(e.offsetX-w/2)/cam.z+cam.x,y=(e.offsetY-h/2)/cam.z+cam.y
@@ -54,7 +59,7 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       const tall=['locker','door','cabinet','shelf','tree','board'].includes(o.type)
       if(dx<(tall?19:14)&&dy>=-6&&dy<(tall?42:18))return o.cell
     }
-    for(const level of [2,1,0]){
+    for(const level of levels){
       const a=Math.round(x/64+(y+level*8)/32),b=Math.round(-x/64+(y+level*8)/32)
       if(a>=0&&a<N&&b>=0&&b<N&&map.tiles[at(a,b)].level===level)return at(a,b)
     }
@@ -123,6 +128,32 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     const z=cam.z,ox=Math.round(w/2-cam.x*z),oy=Math.round(h/2-cam.y*z)
     c.setTransform(z,0,0,z,ox,oy)
     c.drawImage(floor,-origin.x,-origin.y)
+    const vessel=map.vehicle
+    if(vessel){
+      for(const port of vessel.ports){
+        const x=px(port),y=py(map,port)
+        c.fillStyle='#f0d095';c.fillRect(x-26,y-5,52,9)
+        for(const d of [-22,19]){c.fillStyle='#674636';c.fillRect(x+d,y-16,6,24)}
+      }
+      const p=vessel.aboard?bot:point(vessel.cell)
+      c.save();c.translate(p.x,p.y+Math.sin(s.tick/6)*2)
+      c.fillStyle=vessel.kind==='Boat'?'#b56131':'#9aaac9'
+      c.beginPath();c.moveTo(-38,-10);c.lineTo(34,-6);c.lineTo(18,15);c.lineTo(-19,15);c.fill()
+      c.fillStyle='#f4e6c3';c.fillRect(-33,-9,66,5)
+      if(vessel.kind==='Boat'){
+        c.fillStyle='#6a3d28';c.fillRect(-25,-46,3,38)
+        c.fillStyle='#f4e6c3';c.beginPath();c.moveTo(-27,-44);c.lineTo(-43,-13);c.lineTo(-27,-13);c.fill()
+      }
+      if(vessel.kind==='Shuttle'){c.fillStyle='#66c1ff';c.fillRect(-44,0,12,6);c.fillRect(-15,-21,32,14)}
+      c.restore()
+      if(vessel.kind==='Boat'){
+        c.fillStyle='#c8f3ff88'
+        for(let j=0;j<520;j++){
+          const i=(j*137+Math.floor(s.tick/8))%map.tiles.length
+          if(map.tiles[i].floor==='ocean')c.fillRect(px(i),py(map,i),10,2)
+        }
+      }
+    }
     const queue:(Point&{image:HTMLCanvasElement;prop?:Item;person?:Walker;fade?:boolean})[]=[]
     const visible=({x,y}:Point)=>Math.abs(x-cam.x)<w/2/z+58&&Math.abs(y-cam.y)<h/2/z+110
     for(const i of walls){
@@ -191,7 +222,11 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     const sun=Math.cos(Math.PI*s.minute/300)
     c.fillStyle=s.outage?'#0f153598':s.weather==='Clear'?'rgba(255,176,77,'+(.055+sun*.045)+')':'#21365c39'
     c.fillRect(0,0,w,h)
-    if(s.weather==='Rain'){
+    if(s.alarm){c.fillStyle='#e65b3426';c.fillRect(0,0,w,h);label('ORBITAL ALERT',w/2,42)}
+    if(['Fog','Sandstorm','Storm'].includes(s.weather)){
+      c.fillStyle=s.weather==='Sandstorm'?'#d3955190':'#bbc8d17d';c.fillRect(0,0,w,h)
+    }
+    if(s.weather==='Rain'||s.weather==='Storm'){
       c.strokeStyle='#e0eeff78';c.beginPath()
       for(let j=0;j<w/5;j++){
         const x=((j*231.17-s.tick*3)%w+w)%w,y=(j*93.7+s.tick*13)%h
@@ -235,6 +270,7 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       dirty=true
       if(now-update>200){refresh();update=now}
     }
+    if(map!==s.map){refresh();return}
     const bot=location(s.aig)
     if(following){goal.x=bot.x;goal.y=bot.y-28}
     const ease=1-Math.exp(-dt*12)
@@ -247,7 +283,8 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     if(dirty&&w&&h){draw(bot);dirty=false}
     if(live)frame=requestAnimationFrame(loop)
   }
-  frame=requestAnimationFrame(loop)
+  if(live)frame=requestAnimationFrame(loop)
+  else draw(location(s.aig))
   return {zoom,fit,follow,invalidate(){dirty=true},dispose(){
     abort.abort();resize.disconnect();cancelAnimationFrame(frame);floor.width=0
   }}

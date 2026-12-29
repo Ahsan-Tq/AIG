@@ -7,6 +7,10 @@ export const defaults:Options={seed:41,interval:18,enabled:events}
 export function available(o:Item){
   const state=o.state
   switch(o.type){
+    case 'apparatus':return [state==='Broken'?'Repair':state==='Ready'?'Run':'Reset']
+    case 'pump':case 'appliance':return [state==='Broken'?'Repair':state==='Running'?'Stop':'Start']
+    case 'resource':return state==='Collected'?[]:['Collect']
+    case 'crate':return [state==='Open'?'Close':'Open']
     case 'door': case 'locker': case 'cabinet':
       return state==='Locked'?['Unlock']:state==='Open'?['Close']:['Open','Lock']
     case 'book':return [state==='Open'?'Close':'Read']
@@ -18,6 +22,7 @@ export function available(o:Item){
   }
 }
 const transitions:Record<string,string>={
+  Start:'Running',Stop:'Off',Run:'Testing',Reset:'Ready',Collect:'Collected',Draw:'Drawn',Survey:'Surveyed',Make:'Made',
   Open:'Open',Close:'Closed',Lock:'Locked',Unlock:'Closed',Read:'Open',
   'Power on':'Powered','Power off':'Unpowered',Repair:'Unpowered',Search:'Searched',Tidy:'Tidy',
   'Pull out':'Pulled out','Push in':'Tucked','Turn on':'On','Turn off':'Off'
@@ -44,11 +49,39 @@ export class Session {
   disabledLights=new Set<string>()
   constructor(map:MapData,options:Options=defaults){
     this.map=map
-    this.options={...options}
+    this.options={...options,enabled:options===defaults&&map.incidents?map.incidents:options.enabled}
+    this.weather=map.climates?.[0]??'Clear'
     this.random=random(options.seed)
     this.aig=walker('AIG','AIG',map.spawn,5)
     this.note('AIG entered the '+this.zone.toLowerCase())
     this.assign()
+  }
+  get n(){return this.map.size??64}
+  destinations(){
+    const v=this.map.vehicle
+    return Object.keys(this.map.places).filter(name=>!v||!!path(this.map,this.aig.cell,this.map.places[name]))
+  }
+  returnToDock(){
+    const v=this.map.vehicle
+    if(!v)return false
+    const port=v.aboard?v.ports.reduce((a,b)=>distance(a,this.aig.cell,this.n)<distance(b,this.aig.cell,this.n)?a:b):v.cell
+    return this.walk(v.aboard?port:port+(port%this.n<this.n/2?-1:1),'Dock')
+  }
+  transfer(){
+    const v=this.map.vehicle
+    if(!v)return false
+    const here=this.aig.cell
+    const port=v.aboard?here:v.cell
+    const land=port+(port%this.n<this.n/2?-1:1)
+    if(!this.playing){this.note('Press Play before boarding or disembarking');return false}
+    if(!v.ports.includes(port)||(!v.aboard&&here!==land)){
+      this.note('Travel to the dock first');return false
+    }
+    this.stop()
+    v.cell=port;v.aboard=!v.aboard
+    this.aig=walker('AIG','AIG',v.aboard?port:land,5)
+    this.note(v.aboard?'Boarded '+v.kind:'Disembarked')
+    return true
   }
   get minute(){return Math.floor(this.tick/10)%300}
   get time(){return String(8+Math.floor(this.minute/60)).padStart(2,'0')+':'+String(this.minute%60).padStart(2,'0')}
@@ -83,7 +116,7 @@ export class Session {
     this.aig.activity='Walking'
     this.pending=target
     if(!target)this.selected=undefined
-    this.note((this.playing?'Walking to ':'Queued until play · ')+name)
+    this.note((this.playing?(this.map.vehicle?.aboard?'Piloting to ':'Walking to '):'Queued until play · ')+name)
     return true
   }
   request(o:Item,action:string){
@@ -92,7 +125,7 @@ export class Session {
     return this.walk(o.cell,o.name,{object:o,action})
   }
   apply(o:Item,action:string){
-    if(distance(this.aig.cell,o.cell)!==1||this.map.objects.get(o.cell)!==o||!available(o).includes(action)){
+    if(distance(this.aig.cell,o.cell,this.n)!==1||this.map.objects.get(o.cell)!==o||!available(o).includes(action)){
       this.note('Interaction unavailable. Inspect again.');return
     }
     if(action==='Close'&&o.type==='door'&&this.occupied(o.cell)){this.note('Doorway occupied');return}
@@ -103,7 +136,18 @@ export class Session {
       this.note(o.name+' removed')
       return
     }
-    o.state=transitions[action]
+    if(o.type==='stairs'&&this.map.stairs){
+      const {to,landing}=this.map.stairs
+      this.map=to
+      this.weather=to.climates?.[0]??'Clear'
+      this.aig=walker('AIG','AIG',landing,5)
+      this.selected=undefined
+      this.note('Arrived · '+this.zone)
+      return
+    }
+    if(this.outage&&['Start','Run'].includes(action)){this.note('No power');return}
+    o.state=action==='Repair'&&o.type!=='computer'?(o.type==='apparatus'?'Ready':'Off'):transitions[action]
+    if(action==='Run')this.tests.set(o,this.tick+100)
     if(o.type==='door'){
       this.releasedAt.delete(o)
       o.collision=o.state!=='Open'
@@ -121,16 +165,16 @@ export class Session {
       .replace(/computer laboratory/g,'computer lab').replace(/\bclassroom +/g,'')
     if(text==='stop'){this.stop();this.note('Route cancelled');return true}
     const dest=text.replace(/^(?:go|move|walk|head|take me|navigate)(?: to| into)? +/,'').replace(/^the +/,'')
-    const place=Object.keys(this.map.places).find(n=>n.toLowerCase().replace('classroom ','')===dest)
+    const place=Object.keys(this.map.places).find(n=>n.toLowerCase().replace('classroom ','').replace('computer laboratory','computer lab')===dest)
     if(place)return this.walk(this.map.places[place],place)
-    const m=/^(inspect|open|close|lock|unlock|turn on|turn off|power on|power off|repair|read|search|tidy|pull out|push in|pick up|clear) (?:the |a |an |nearest )?(.+)$/.exec(text)
-    if(!m){this.note('Try “go to library” or “open a locker”.');return false}
+    const m=/^(use|run|start|collect|draw|make|survey|reset|inspect|open|close|lock|unlock|turn on|turn off|power on|power off|repair|read|search|tidy|pull out|push in|pick up|clear) (?:the |a |an |nearest )?(.+)$/.exec(text)
+    if(!m){this.note('Choose a destination or select an object to see actions.');return false}
     const [noun,zone]=m[2].split(' in ')
     const choices=[...this.map.objects.values()].filter(o=>
       (!zone||o.properties.zone.toLowerCase().endsWith(zone.replace(/^the /,'')))&&
       [o.id,o.name.toLowerCase().replace('classroom ',''),o.type].includes(noun))
     const selected=this.selected
-    choices.sort((a,b)=>distance(a.cell,this.aig.cell)-distance(b.cell,this.aig.cell))
+    choices.sort((a,b)=>distance(a.cell,this.aig.cell,this.n)-distance(b.cell,this.aig.cell,this.n))
     const o=selected&&choices.includes(selected)?selected:choices[0]
     if(!o){this.note('Object not found. Select one on the map.');return false}
     if(m[1]==='inspect'){this.inspect(o);return true}
@@ -141,7 +185,7 @@ export class Session {
     const center=this.map.places[place]
     if(center===undefined)return
     for(let n=0;n<12;n++){
-      const cell=at(xOf(center)+Math.floor(this.random()*9)-4,yOf(center)+Math.floor(this.random()*7)-3)
+      const cell=center+Math.floor(this.random()*9)-4+(Math.floor(this.random()*7)-3)*this.n
       if(!traversable(this.map,cell)||this.map.objects.has(cell)||this.occupied(cell)||this.map.tiles[cell].zone!==this.map.tiles[center].zone)continue
       const route=path(this.map,a.cell,cell)
       if(route){a.destination=place;a.route=route;a.activity='Walking';return}
@@ -157,9 +201,50 @@ export class Session {
       this.target(a,dest)
     })
   }
+  tests=new Map<Item,number>()
   trigger(kind:Incident){
     const objects=Array.from(this.map.objects.values())
+    if(kind==='Alarm'){this.alarm=240;this.note('Orbital debris alert · reduced thrust');return true}
+    if(kind==='Delivery'){
+      const i=this.map.eventSites.bag.find(i=>!this.occupied(i)&&!this.map.objects.has(i))
+      if(i===undefined)return false
+      this.map.objects.set(i,item('crate',i,this.map.tiles[i].zone,'Delivery','Closed','New shipment'))
+      this.note('Shipment received');return true
+    }
+    if(kind==='Traffic'){this.fast=!this.fast;this.note(this.fast?'Rush hour':'Light traffic');return true}
+    if(kind==='Rockfall'&&!this.map.eventSites.barrier.some(i=>!this.map.objects.has(i))){
+      const site=this.pick(this.map.eventSites.barrier)
+      this.map.objects.delete(site)
+      if(this.selected?.cell===site)this.selected=undefined
+      this.note('Loose rocks cleared')
+      return true
+    }
+    if(kind==='Sandstorm'){this.weather='Sandstorm';this.note('Sandstorm · reduced visibility');return true}
+    if(kind==='Drift'){
+      const o=objects.find(o=>o.name==='Flotsam')!
+      const i=o.cell+this.pick([-1,1,this.n,-this.n])
+      if(distance(i,o.cell,this.n)!==1||this.map.tiles[i]?.floor!=='ocean'||this.map.vehicle?.ports.includes(i)||this.occupied(i))return false
+      this.map.objects.delete(o.cell);o.cell=i;this.map.objects.set(i,o)
+      this.note('Flotsam drifting');return true
+    }
+    if(kind==='Harvest'){
+      const bush=this.pick(objects.filter(o=>o.type==='resource'))
+      bush.state=bush.state==='Ripe'?'Blooming':'Ripe'
+      this.note(bush.name+' · '+bush.state);return true
+    }
+    if(kind==='Failure'||kind==='Experiment'||kind==='Appliance cycle'){
+      const o=this.pick(objects.filter(o=>kind==='Experiment'?o.type==='apparatus'&&o.state==='Ready':
+        kind==='Failure'?['apparatus','appliance'].includes(o.type)&&o.state!=='Broken':o.type==='appliance'))
+      if(!o)return false
+      o.state=kind==='Experiment'?'Testing':kind==='Failure'?'Broken':o.state==='Running'?'Off':'Running'
+      if(o.state==='Testing')this.tests.set(o,this.tick+100)
+      this.note(o.name+' · '+o.state)
+      this.selected??=o
+      return true
+    }
     if(kind==='Power outage'){
+      for(const o of this.tests.keys())if(o.state==='Testing')o.state='Interrupted'
+      this.tests.clear()
       this.outage=200
       this.note('Power outage · backup in 10s')
     }else if(kind==='Computer fault'||kind==='Door lock'){
@@ -193,7 +278,7 @@ export class Session {
       const o=item(k,site,this.map.tiles[site].zone,kind,k==='bag'?'Dropped':'Blocked')
       this.map.objects.set(site,o)
       this.selected??=o
-      this.note(kind+' · '+xOf(site)+', '+yOf(site))
+      this.note(kind+' · '+xOf(site,this.n)+', '+yOf(site,this.n))
     }
     return true
   }
@@ -242,12 +327,27 @@ export class Session {
     if(o?.type==='door'){o.state='Open';o.collision=false}
     a.previous=a.cell
     a.cell=a.route.shift()!
+    if(a===this.aig&&this.map.vehicle?.aboard)this.map.vehicle.cell=a.cell
+    if(a===this.aig&&this.map.gravity){
+      const d=distance(a.cell,this.map.gravity,this.n)
+      a.pace=this.map.vehicle?.aboard?Math.max(1,5-24/d-(this.alarm?1:0)):5
+    }
     a.delay=1/a.pace
   }
+  alarm=0
+  fast=false
   step(){
     if(!this.playing)return
     const period=this.period
     this.tick++
+    if(this.alarm)this.alarm--
+    if(this.tick%(this.fast?3:6)===0)this.map.traffic?.forEach((i,j,cars)=>{
+      const x=i%this.n,dir=j<cars.length/2?1:-1
+      const next=i-x+(x+dir+this.n)%this.n
+      if(this.map.objects.has(next)||this.occupied(next))return
+      const car=this.map.objects.get(i)!
+      this.map.objects.delete(i);car.cell=next;cars[j]=next;this.map.objects.set(next,car)
+    })
     for(const [door,due] of this.releasedAt){
       if(this.tick>=due){
         door.state='Closed'
@@ -256,13 +356,17 @@ export class Session {
       }
     }
     if(this.outage&&!--this.outage)this.note('Power restored')
+    for(const [o,end] of this.tests)if(end<=this.tick){
+      this.tests.delete(o)
+      if(o.state==='Testing'){o.state=this.outage?'Interrupted':'Complete';this.note(o.name+' · '+o.state)}
+    }
     if(this.period!==period){
       this.bell++
       this.note('Bell · '+this.period.label)
       this.assign()
     }
     if(this.tick%600===0){
-      this.weather=this.pick(['Clear','Overcast','Rain'].filter(w=>w!==this.weather))
+      this.weather=this.pick((this.map.climates??['Clear','Overcast','Rain']).filter(w=>w!==this.weather))
       this.note('Weather · '+this.weather)
     }
     const {enabled,interval}=this.options
@@ -272,7 +376,7 @@ export class Session {
     }
     this.advance(this.aig)
     this.map.residents.forEach((a,i)=>{
-      if(!a.route.length&&(this.tick+i*31)%240===0)this.target(a,a.destination||'Hallway')
+      if(!a.route.length&&(this.tick+i*31)%240===0)this.target(a,a.destination||this.period.targets[0])
       this.advance(a)
     })
   }

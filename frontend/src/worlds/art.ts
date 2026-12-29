@@ -5,9 +5,12 @@ import {N,xOf,yOf,type Floor,type MapData,type Item,type Walker} from './model.t
 type Ctx=CanvasRenderingContext2D
 const ink='#253342',ivory='#fff2ca',white='#f3faff',dark='#493535',steel='#577081'
 const timber=['#e7ae64','#b86f3d','#83462e'],navy=['#6b98ac','#417892','#2a4b65']
-export const px=(i:number)=>32*(xOf(i)-yOf(i))
-export const py=(map:MapData,i:number)=>16*(xOf(i)+yOf(i))-map.tiles[i].level*8
+export const px=(i:number,n=N)=>32*(xOf(i,n)-yOf(i,n))
+export const py=(map:MapData,i:number)=>16*(xOf(i,map.size)+yOf(i,map.size))-map.tiles[i].level*8
 const colors:Record<Floor,string[]>={
+  sand:['#e7b874','#efc880','#ecc47c'],stone:['#938f8b','#8a8889'],snow:['#dfedf1','#c8dce5'],
+  ocean:['#25698a','#246788'],water:['#4a9eaf','#52a9ba'],road:['#555761','#545660'],
+  deck:['#b49366','#caa36a'],void:['#101126','#111228'],trail:['#bb885b','#c99362'],
   grass:['#88ab55','#84aa55','#91b15d','#86a551','#91af54'],
   hall:['#dbd4bc','#ded9c3','#ded5bf','#d9d3bd'],
   wood:['#ce925a','#d29963','#d9a064','#d29b60'],
@@ -30,7 +33,7 @@ function tile(f:Floor,v:number){
   const p=pen(ctx),{poly,box,line}=p,r=random(v+427)
   const fill=colors[f][v%colors[f].length]
   poly(fill,-33,0,0,-16,33,0,0,17)
-  if(f==='wood'||f==='brick'||f==='steps'){
+  if(f==='deck'||f==='wood'||f==='brick'||f==='steps'){
     for(let i=-12;i<=12;i+=8) {
       line('#67362150',i-16,i/2+8,i+16,i/2-8)
       line('#ffe4ae60',i-16,i/2+9,i+16,i/2-7)
@@ -48,6 +51,8 @@ function tile(f:Floor,v:number){
       line('#fff7dd60',-24,0,-1,-12)
     }
   }
+  if(f==='water'||f==='ocean')line('#ace9ed77',-11+v,-2,4+v,-2)
+  if(f==='void'){if(v===3)box(white,-4,0,2,2);return ctx.canvas}
   for(let i=0;i<(f==='grass'?80:18);i++){
     const a=r()*29-15,b=r()*29-15,x=a-b,y=(a+b)/2
     box(i%2?'#53372622':'#fff4b549',x,y,1+r()*3,1)
@@ -60,17 +65,20 @@ function tile(f:Floor,v:number){
 }
 
 // Bake immutable floors only. Each wall, object and resident is drawn separately.
-export const origin={x:2080,y:96}
-export function floors(map:MapData){
-  const ctx=surface(4160,2200),p=pen(ctx),cache=new Map<string,HTMLCanvasElement>(),r=random(80)
+
+export function floors(map:MapData,center?:{x:number;y:number}){
+  const N=map.size??64,origin={x:N*32+32,y:144}
+  if(center){origin.x=640-center.x;origin.y=448-center.y}
+  const ctx=surface(center?1280:origin.x*2,center?896:N*32+192),p=pen(ctx),cache=new Map<string,HTMLCanvasElement>(),r=random(80)
   ctx.translate(origin.x,origin.y)
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
     const i=y*N+x,{floor,level}=map.tiles[i]
     const v=Math.floor(r()*10),key=floor+v
+    if(center&&(Math.abs(px(i,N)-center.x)>673||Math.abs(py(map,i)-center.y)>490))continue
     if(!cache.has(key))cache.set(key,tile(floor,v))
-    ctx.save();ctx.translate(px(i),py(map,i))
+    ctx.save();ctx.translate(px(i,N),py(map,i))
     for(const d of [-1,1]){
-      const next=d===1?(x===63?undefined:map.tiles[i+1]):map.tiles[i+N]
+      const next=d===1?(x===N-1?undefined:map.tiles[i+1]):map.tiles[i+N]
       const h=(level-(next?.level??-2))*8
       if(h>0){
         p.poly(d>0?'#435262':'#707884',0,15,d*32,-1,d*32,h,0,16+h)
@@ -79,6 +87,7 @@ export function floors(map:MapData){
       }
     }
     ctx.drawImage(cache.get(key)!,-33,-17)
+    if(floor==='road'&&(x%5<3&&y%8===0))p.line(ivory,-15,-8,15,8,2)
     if(floor==='rubber'&&(y===51||y===55||x===41||x===54)){
       const d=y===51||y===55?1:-1
       p.line('#fff3d1',-16,-8*d,16,8*d,2)
@@ -140,6 +149,11 @@ function wall(p:Pen,v:number,outer:boolean){
 }
 function actor(p:Pen,role:Walker['role'],v:number,frame:number){
   const {box,oval,line}=p
+  if(role==='Wildlife'){
+    for(const x of [-9,6])box(dark,x,-12,3,13)
+    oval('#ad5c30',0,-15,13,7);oval('#d18849',9,-23,7,7)
+    box(dark,11,-25,2,2);box('#b57138',5,-33,4,8);oval(ivory,-13,-14,4,3);return
+  }
   if(role==='AIG'){
     oval('#4da6bd',0,-6,7,3);oval('#b7ffff',0,-7,4,2)
     oval(ink,0,-17,11,11);oval('#b6c7d6',0,-17,10,10)
@@ -155,7 +169,7 @@ function actor(p:Pen,role:Walker['role'],v:number,frame:number){
   }
   const taller=role!=='Student'?5:0
   const skin=['#f2b77c','#a86b4d','#eaad85','#874f38'][v%4],hair=['#59312a','#342834','#a45429','#30252c','#6d452b'][v%5]
-  const coat=role==='Caretaker'?'#cf8739':role==='Teacher'?'#5d455e':v%3?'#36587a':'#4f716c'
+  const coat=role==='Technician'?'#208891':role==='Scientist'?'#eef9fe':role==='Worker'?'#ffab37':role==='Caretaker'?'#cf8739':role==='Teacher'?'#5d455e':v%3?'#36587a':'#4f716c'
   for(const d of [-1,1]){
     const shift=frame*d*3
     box(ink,d*4-3,-10+shift,6,10);box('#313044',d*4-3,shift-3,7,4)
@@ -177,6 +191,49 @@ function furniture(ctx:Ctx,o:Item,powered:boolean,v:number){
   const p=pen(ctx),{box,line,oval,poly}=p,k=o.type,open=o.state==='Open'
   const stamp=(asset:string,finish='brown',scale=1)=>{
     ctx.drawImage(sprite(asset,v,finish),-40*scale,-70*scale,80*scale,80*scale)
+  }
+  if(k==='stairs'){for(let j=0;j<6;j++)prism(p,-17+j*6,10-j*3,13,5+j*5,timber);return}
+  if(k==='bed'||k==='sofa'||k==='car'){
+    prism(p,0,11,27,k==='car'?20:12,k==='bed'?timber:navy)
+    prism(p,0,k==='car'?-9:-2,19,10,k==='car'?navy:['#fff9dd','#c45b45','#923540'])
+    if(k==='car')for(const x of [-15,15])oval(ink,x,-2,7,8)
+    else box(ivory,-15,-28,15,7)
+    return
+  }
+  if(k==='apparatus'||k==='appliance'||k==='pump'){
+    prism(p,0,10,21,26,navy)
+    box(ink,-14,-21,12,9);box(o.state==='Broken'?'#ea5348':powered&&['Testing','Running'].includes(o.state)?'#57fcce':ivory,-12,-19,8,4)
+    if(k==='apparatus')for(const x of [-9,0,9]){
+      box(white,x-2,-51,6,18);box('#66c0c3',x-1,-43,4,9);box(steel,x-3,-52,8,2)
+    }else {oval(ink,10,-10,7,8);oval(steel,10,-10,5,6)}
+    return
+  }
+  if(k==='crate'){stamp('object.crate');if(open)box(ink,-12,-30,24,8);return}
+  if(k==='resource'){
+    oval('#43643a',0,-7,15,9);oval('#6c9145',0,-12,12,7)
+    if(o.state!=='Collected')for(const x of [-8,2,6])oval('#fe8340',x,x-15,4,4)
+    return
+  }
+  if(k==='rock'||k==='cascade'){
+    prism(p,0,9,23,19,['#b4aca2','#756e6e','#534957'])
+    if(k==='cascade')for(let j=0;j<10;j++){
+      box(j%2?'#9ad4df':'#5caace',j*4-19,-54,4,58);oval(white,j*4-19,4,6,3)
+    }
+    else prism(p,-5,-12,14,12,['#ded2be','#99887e','#655e60'])
+    return
+  }
+  if(k==='palm'){
+    box('#965430',-4,-55,9,55)
+    for(const d of [-1,1])for(const y of [-77,-57,-39])poly(y===-77?'#84ba43':'#407b43',0,-53,d*19,y-9,d*34,y+4,d*14,y,0,-49)
+    oval('#834723',2,-49,6,6);return
+  }
+  if(k==='well'){prism(p,0,10,23,18,[steel,'#826656','#654437']);oval('#44bcd2',0,-18,13,6)
+    for(const x of [-15,13])box(dark,x,-45,4,35);prism(p,0,-31,22,5,timber);return}
+  if(k==='wreck'){prism(p,0,8,28,12,timber);box(dark,0,-36,5,29);line(dark,1,-36,21,-27,4);return}
+  if(k==='singularity'){
+    oval('#331e45',0,-30,51,49);oval('#f47936',0,-30,41,40);oval('#ffeda4',0,-30,38,37)
+    oval('#070510',0,-30,34,34);oval('#f49839',0,-30,52,6);oval('#ffe4a2',0,-30,51,2)
+    return
   }
   if(k==='tree'){stamp(v===3?'object.pine':'object.tree','green',1.35+v*.085);return}
   if(k==='plant'||k==='flowers'){stamp(k==='plant'?'prop.plant':'object.flowers');return}
