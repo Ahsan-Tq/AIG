@@ -15,6 +15,10 @@ export function warehouse(){
     add('lamp',x,44,'Work light')
   }
   area(21,46,23,15,'deck','Loading bay')
+  for(const x of [21,40])add('car',x,44,'Forklift')
+  for(const x of [22,42])for(const y of [48,50,52])add('table',x,y,'Pallets')
+  for(let x=4;x<60;x++)if(x<20||x>44)m.tiles[id(x,52)].wall='x'
+  for(let y=5;y<=52;y++)for(const x of [3,60])m.tiles[id(x,y)].wall='y'
   place('Receiving',30,49);place('Dispatch',40,49);place('Picking',28,33)
   m.spawn=id(31,45)
   m.eventSites.bag=[24,28,32,36,40].map(x=>id(x,55))

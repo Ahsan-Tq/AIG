@@ -209,6 +209,9 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       if(fade&&live&&Math.abs(x-bot.x)<43&&y>bot.y-3&&y-bot.y<74)c.globalAlpha=.21
       c.drawImage(image,Math.round(x)-52,Math.round(y)-100)
       c.globalAlpha=1
+      if(prop?.name==='Conveyor'&&prop.state==='Running'&&!s.outage){
+        c.fillStyle='#ffe063';c.fillRect(x-36+s.tick*2%63,y-22,10,7)
+      }
       if(prop?.type==='cascade'){
         for(let j=0;j<8;j++)oval(x-15+4*j,y-51+(s.tick*4+j*13)%56,3,'#e1fdff')
       }

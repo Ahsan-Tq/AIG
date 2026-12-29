@@ -24,6 +24,6 @@ register('Desert','Explore a sandstone village beyond the dunes.',desert,128*63+
 import {city} from './city.ts'
 register('City','Cross busy streets to the market and fuel station.',city,96*60+65)
 import {warehouse} from './warehouse.ts'
-register('Warehouse','Inspect deliveries and climb to the mezzanine.',warehouse,64*36+31)
+register('Warehouse','Inspect deliveries and climb to the mezzanine.',warehouse,64*41+21)
 import {space} from './space.ts'
 register('Space','Pilot a shuttle from the station into orbit.',space,96*45+42)

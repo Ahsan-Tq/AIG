@@ -108,6 +108,10 @@ export function floors(map:MapData,center?:{x:number;y:number}){
         p.line('#edfff7',-14,2,12,-2,3)
       }
     }
+    if(map.theme==='Warehouse'&&(floor==='deck'||floor==='stone')){
+      if(x%6===3||y===45)p.line('#ffc239',-16,8,16,-8,3)
+      if(y===52)p.line(x%2?ink:'#edaf28',-16,-8,16,8,10)
+    }
     if(map.theme==='Mountain'&&floor==='stone'){
       p.poly('#40547b55',-32,0,0,-16,32,0,0,16)
       p.line('#d9dbdc66',v-19,0,v-6,-6,2)

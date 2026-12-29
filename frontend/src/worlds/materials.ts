@@ -12,6 +12,7 @@ export const finishes:Record<string,[string,string,string,string,number]>={
   Market:['#ffe3a0','#bd6950','#9b453c','#208478',41],
   Depot:['#fbf3d9','#bdcdd0','#798e98','#cb3e32',38],
   City:['#d9e6eb','#6995ac','#476780','#253e58',49],
+  Warehouse:['#a4b4ba','#667788','#414957','#ffaa21',52],
   School:['#ffdfaf','#bf694c','#88423b','#447574',43],
 }
 export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
@@ -143,6 +144,35 @@ export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
     if(n==='Traffic signal'){
       box(ink,-2,-65,5,66);box(ink,-8,-79,16,38)
       for(let j=0;j<3;j++)oval(['#ee6346','#edb541','#51b36c'][j],0,-72+12*j,4,4)
+      return true
+    }
+  }
+  if(theme==='Warehouse'){
+    if(n==='Forklift'){
+      box('#ee9826',-28,-28,45,28);box(ink,-20,-51,5,25)
+      box(ink,6,-56,5,38);box('#ffc84f',-24,-56,36,6)
+      box(ink,16,-59,6,63);box('#7b8791',20,-4,29,5)
+      for(const x of [-18,11]){oval(ink,x,0,10,10);oval('#a3b7bc',x,0,5,5)}
+      return true
+    }
+    if(n==='Conveyor'){
+      box(ink,-38,-18,76,17);box('#eca338',-38,-7,76,4)
+      for(let x=-34;x<38;x+=8)box('#a5b4c0',x,-21,6,9)
+      box(o.state==='Running'?'#5eff88':'#e65e37',27,-8,6,6)
+      return true
+    }
+    if(k==='shelf'||n==='Pallets'){
+      for(let j=0;j<3;j++){
+        const y=-j*(k==='shelf'?23:9)
+        box('#633b27',-21,y-7,42,9);box('#edb672',-21,y-6,42,3)
+        if(k==='shelf'){
+          for(const x of [-21,1]){
+            box('#b4733d',x,y-20,19,16);box('#f1ca85',x+7,y-20,5,16)
+          }
+          box('#ed6e29',-25,y-3,50,4)
+        }
+      }
+      if(k==='shelf')for(const x of [-25,21])box('#294762',x,-69,5,72)
       return true
     }
   }
