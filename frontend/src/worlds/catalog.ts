@@ -11,3 +11,5 @@ import {house} from './house.ts'
 register('House','Explore two floors, a garage and a fruit garden.',house,64*35+19)
 import {forest} from './forest.ts'
 register('Forest','Follow woodland trails and forage by the river.',forest,96*44+39)
+import {mountain} from './mountain.ts'
+register('Mountain','Climb past the falls and enter the crystal cave.',mountain,96*50+50)

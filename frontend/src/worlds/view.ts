@@ -196,6 +196,9 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       if(fade&&live&&Math.abs(x-bot.x)<43&&y>bot.y-3&&y-bot.y<74)c.globalAlpha=.21
       c.drawImage(image,Math.round(x)-52,Math.round(y)-100)
       c.globalAlpha=1
+      if(prop?.type==='cascade'){
+        for(let j=0;j<8;j++)oval(x-15+4*j,y-51+(s.tick*4+j*13)%56,3,'#e1fdff')
+      }
       if(prop?.type==='fountain'&&live&&!s.outage){
         for(let d=-1;d<=1;d++){
           const phase=((s.tick+d*7)%15)/15

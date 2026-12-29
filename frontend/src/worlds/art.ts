@@ -74,6 +74,7 @@ export function floors(map:MapData,center?:{x:number;y:number}){
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
     const i=y*N+x,{floor,level}=map.tiles[i]
     const v=Math.floor(r()*10),key=floor+v
+    if(floor==='void'&&!map.vehicle)continue
     if(center&&(Math.abs(px(i,N)-center.x)>673||Math.abs(py(map,i)-center.y)>490))continue
     if(!cache.has(key))cache.set(key,tile(floor,v))
     ctx.save();ctx.translate(px(i,N),py(map,i))
@@ -216,6 +217,15 @@ function furniture(ctx:Ctx,o:Item,powered:boolean,v:number){
     return
   }
   if(k==='crate'){stamp('object.crate');if(open)box(ink,-12,-30,24,8);return}
+  if(k==='resource'&&o.name!=='Wild berries'){
+    if(o.state==='Collected'){oval(steel,0,-2,9,4);return}
+    for(const x of [-8,8,0]){
+      const y=x?-24:-40
+      poly('#48b9ca',x-6,-1,x-6,y+9,x,y,x+6,y+8,x+6,-3)
+      poly('#b6fcff',x,-3,x,y,x+6,y+8,x+6,-3)
+    }
+    return
+  }
   if(k==='resource'){
     oval('#43643a',0,-7,15,9);oval('#6c9145',0,-12,12,7)
     if(o.state!=='Collected')for(const x of [-8,2,6])oval('#fe8340',x,x-15,4,4)

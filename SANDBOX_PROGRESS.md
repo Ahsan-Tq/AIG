@@ -8,7 +8,8 @@ The active checkout started at School. The development workspace already contain
 - 02 Laboratory — Commission laboratory rooms with scientists, technicians and timed instruments. Passed the map checks in frontend/worlds.test.mjs. See laboratory.ts.
 - 03 House — Connect furnished home, garage, garden and upstairs bedrooms. Passed the map checks in frontend/worlds.test.mjs. See house.ts.
 - 04 Forest — Add wooded trails, wildlife and walkable timber crossings. Passed the map checks in frontend/worlds.test.mjs. See forest.ts.
+- 05 Mountain — Connect the mountain trail to animated falls and a two-chamber cave. Passed the map checks in frontend/worlds.test.mjs. See mountain.ts.
 
 ## Current
 
-Remaining in order — Mountain, Archipelago, Desert, City, Warehouse, Space
+Remaining in order — Archipelago, Desert, City, Warehouse, Space
