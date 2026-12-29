@@ -87,6 +87,13 @@ export function floors(map:MapData,center?:{x:number;y:number}){
       }
     }
     ctx.drawImage(cache.get(key)!,-33,-17)
+    if(floor==='deck'){
+      for(const d of [-1,1])if(map.tiles[i+d*N]?.floor==='water'){
+        p.box('#593928',-16*d-2,-10+8*d,5,13)
+        p.line('#87512e',-32*d,-8,0,16*d-8,3)
+        p.line('#efb875',-32*d,-9,0,16*d-9)
+      }
+    }
     if(floor==='road'&&(x%5<3&&y%8===0))p.line(ivory,-15,-8,15,8,2)
     if(floor==='rubber'&&(y===51||y===55||x===41||x===54)){
       const d=y===51||y===55?1:-1
