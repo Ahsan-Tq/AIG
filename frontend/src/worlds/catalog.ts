@@ -7,3 +7,5 @@ function register(title:string,description:string,create:WorldDefinition['create
 
 import {laboratory} from './laboratory.ts'
 register('Laboratory','Run experiments and repair faulty instruments.',laboratory,64*21+24)
+import {house} from './house.ts'
+register('House','Explore two floors, a garage and a fruit garden.',house,64*35+19)
