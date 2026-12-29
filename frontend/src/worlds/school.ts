@@ -44,6 +44,8 @@ export function school():MapData{
     places[name]=at(x+5,y+6)
     add('switch',x+6,y===9?20:28,name+' lights','On')
     add('cabinet',x+1,y+1,'Supply cabinet','Closed','Paper, pencils and chalk')
+    if(name==='Classroom 1A')add('shelf',x+1,y+4,'Art supplies')
+    if(name==='Cafeteria')add('plant',x+1,y+8,'Basil')
     add('plant',x+10,y+1,'Fern')
     if(name.startsWith('Classroom')||name==='Computer lab'){
       add('board',x+3,y+1,name==='Computer lab'?'Network diagram':'Chalkboard')
@@ -141,5 +143,5 @@ export function school():MapData{
     ]}
 }
 export const catalog:WorldDefinition[]=[{
-  id:'01',title:'School',preview:at(31,38),description:'Explore the classrooms, library and courtyard as a school day unfolds.',create:school
+  id:'01',title:'School',preview:at(14,17),description:'Explore the classrooms, library and courtyard as a school day unfolds.',create:school
 }]

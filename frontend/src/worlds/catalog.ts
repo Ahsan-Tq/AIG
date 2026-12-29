@@ -2,7 +2,11 @@ import {catalog as school} from './school.ts'
 import type {WorldDefinition} from './model.ts'
 export const worlds:WorldDefinition[]=[...school]
 function register(title:string,description:string,create:WorldDefinition['create'],preview:number){
-  worlds.push({id:String(worlds.length+1).padStart(2,'0'),title,description,create,preview})
+  worlds.push({id:String(worlds.length+1).padStart(2,'0'),title,description,preview,create:()=>{
+    const m=create();m.theme=title
+    if(m.stairs)m.stairs.to.theme=title
+    return m
+  }})
 }
 
 import {laboratory} from './laboratory.ts'

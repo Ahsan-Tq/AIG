@@ -39,6 +39,7 @@ export function walker(name:string,role:Walker['role'],cell:number,pace=4):Walke
   return {name,role,cell,previous:cell,route:[],delay:0,pace,destination:'',activity:'Idle'}
 }
 export type MapData={
+  theme?:string
   size?:number; incidents?:Incident[]; climates?:string[]
   stairs?:{cell:number; landing:number; to:MapData}
   vehicle?:{kind:'Boat'|'Shuttle';cell:number;aboard:boolean;ports:number[]}

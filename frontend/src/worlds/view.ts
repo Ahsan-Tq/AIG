@@ -7,7 +7,7 @@ const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(n,b))
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 
 export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefined,refresh:()=>void){
-  const {map}=s,c=canvas.getContext('2d',{alpha:false})!,sprites=atlas()
+  const {map}=s,c=canvas.getContext('2d',{alpha:false})!,sprites=atlas(map.theme)
   const N=map.size??64,origin={x:N*32+32,y:144},px=(i:number)=>projectX(i,N)
   const at=(x:number,y:number)=>y*N+x,xOf=(i:number)=>i%N,yOf=(i:number)=>Math.floor(i/N)
   const levels=[...new Set(map.tiles.map(t=>t.level))].sort((a,b)=>b-a)
@@ -122,6 +122,7 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     c.fillStyle='#141820e6';c.fillRect(x-half,y-15,half*2,20)
     c.textAlign='center';c.fillStyle='#fffcf0';c.fillText(text,x,y-1)
   }
+  let cloud=0,mist=0,wet=0
   function draw(bot:Point){
     c.resetTransform()
     c.fillStyle='#1c2023';c.fillRect(0,0,w,h)
@@ -235,43 +236,45 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     }
     c.resetTransform()
     const sun=Math.cos(Math.PI*s.minute/300)
-    c.fillStyle=s.outage?'#0f153598':s.weather==='Clear'?'rgba(255,176,77,'+(.055+sun*.045)+')':'#21365c39'
+    const indoor=['Laboratory','Warehouse','Space'].includes(map.theme??'')||s.weather==='Still'
+    cloud=mix(cloud,indoor||s.weather==='Clear'?0:1,.025)
+    mist=mix(mist,['Fog','Sandstorm','Storm'].includes(s.weather)?1:0,.025)
+    wet=mix(wet,!indoor&&['Rain','Storm','Snow'].includes(s.weather)?1:0,.025)
+    c.fillStyle=s.outage?'#0f153598':indoor?'#3754990a':'rgba(255,176,77,'+(.045+sun*.035)+')'
     c.fillRect(0,0,w,h)
     if(s.alarm){c.fillStyle='#e65b3426';c.fillRect(0,0,w,h);label('ORBITAL ALERT',w/2,42)}
-    if(['Fog','Sandstorm','Storm'].includes(s.weather)){
-      c.fillStyle=s.weather==='Sandstorm'?'#d3955190':'#bbc8d17d';c.fillRect(0,0,w,h)
-    }
-    if(s.weather==='Rain'||s.weather==='Storm'){
-      c.strokeStyle='#e0eeff78';c.beginPath()
-      for(let j=0;j<w/5;j++){
-        const x=((j*231.17-s.tick*3)%w+w)%w,y=(j*93.7+s.tick*13)%h
-        const a=(x-ox)/z/64,b=(y-oy)/z/32
-        const i=at(Math.round(b+a),Math.round(b-a))
-        if(['hall','wood','linoleum','tile','rug'].includes(map.tiles[i]?.floor))continue
-        c.moveTo(x,y);c.lineTo(x-3,y+10)
-      }
-      c.stroke()
-    }
-    if(z<.52&&live){
-      const taken=[{x:bot.x*z+ox,y:bot.y*z+oy-16,r:23}]
-      for(const [name,i] of Object.entries(map.places)){
-        const text=name.replace('Classroom ','')
-        const x=Math.round(px(i)*z+ox),y=Math.round(py(map,i)*z+oy),r=10+text.length*3.5
-        for(const d of [0,23,-23,46,-46]){
-          if(taken.some(b=>Math.abs(b.x-x)<r+b.r&&Math.abs(b.y-y-d)<23))continue
-          taken.push({x,y:y+d,r})
-          label(text,x,y+d)
-          break
+    if(!indoor){
+      c.globalAlpha=cloud*.24
+      c.fillStyle='#21365c';c.fillRect(0,0,w,h)
+      for(let j=0;j<9;j++)oval((j*347+s.tick*.6)%(w+600)-300,j*151%h,245,'#37486644')
+      c.globalAlpha=mist*.46
+      c.fillStyle=map.theme==='Desert'?'#d39551':'#bbc8d1';c.fillRect(0,0,w,h)
+      c.globalAlpha=wet
+      if(wet>.01){
+        const snow=s.weather==='Snow'
+        c.strokeStyle='#e0eeff99';c.beginPath()
+        for(let j=0;j<w/4;j++){
+          const x=((j*231.17-s.tick*(snow?1:3))%w+w)%w,y=(j*93.7+s.tick*(snow?2:13))%h
+          const a=(x-ox)/z/64,b=(y-oy)/z/32
+          const i=at(Math.round(b+a),Math.round(b-a))
+          if(!['grass','ocean','water','trail','deck','snow','rubber','brick','sand','stone','road'].includes(map.tiles[i]?.floor))continue
+          if(levels.some(l=>{
+            const t=map.tiles[at(Math.round(b+a+l/4),Math.round(b-a+l/4))]
+            return t?.level===l&&(t.wall||['wood','tile','hall','rug','linoleum','court'].includes(t.floor)||t.zone==='Garage')
+          }))continue
+          c.moveTo(x,y);c.lineTo(x-2,y+(snow?2:10))
         }
+        c.stroke()
       }
+      c.globalAlpha=1
     }
     if(live){
       const x=Math.round(bot.x*z+ox),y=Math.round(bot.y*z+oy),scale=Math.max(z,.55)
       c.setTransform(scale,0,0,scale,x,y)
       oval(0,1,19,'#16344290');c.strokeStyle='#ffffee';c.lineWidth=2/scale;c.stroke()
-      c.drawImage(sprites.avatar(s.aig,0,0),-52,-100+Math.round(Math.sin(s.tick/6)*2))
+      c.drawImage(sprites.avatar(s.aig,Math.sign(bot.x-px(s.aig.previous))*3,s.tick%91>87?1:0),-52,-100+Math.round(Math.sin(s.tick/6)*2))
       c.resetTransform()
-      label('AIG',x,Math.round(y-54*scale))
+      if(hover===s.aig.cell)label('AIG',x,Math.round(y-43*scale))
       const o=map.objects.get(hover)
       if(o&&(Math.abs(px(hover)-bot.x)>44||Math.abs(py(map,hover)-bot.y)>72))label(o.name,clamp(px(hover)*z+ox,70,w-70),Math.max(19,py(map,hover)*z+oy-50*z))
     }

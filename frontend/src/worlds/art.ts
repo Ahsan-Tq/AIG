@@ -1,3 +1,4 @@
+import {detail,finishes} from './materials.ts'
 import {pen,surface,random,type Pen} from '../sandbox/pixel.ts'
 import {sprite} from '../sandbox/sprites.ts'
 import {N,xOf,yOf,type Floor,type MapData,type Item,type Walker} from './model.ts'
@@ -141,7 +142,7 @@ export function floors(map:MapData,center?:{x:number;y:number}){
   }
   return ctx.canvas
 }
-function wall(p:Pen,v:number,outer:boolean,sandstone:boolean,hull:boolean){
+function wall(p:Pen,v:number,outer:boolean,sandstone:boolean,hull:boolean,theme:string){
   const {line,poly,box}=p
   if(hull){
     prism(p,0,16,32,35,['#c4d1dc','#5d738a','#3c516a'])
@@ -149,6 +150,29 @@ function wall(p:Pen,v:number,outer:boolean,sandstone:boolean,hull:boolean){
       line(ink,0,3,31*d,-13,7)
       line(v===3?'#ff9859':'#80efff',5*d,3,27*d,-8,2)
       line(steel,0,-24,31*d,-40,3)
+    }
+    return
+  }
+  const style=finishes[theme]
+  if(style){
+    const h=style[4]
+    prism(p,0,16,32,h,style.slice(0,3).map(String))
+    for(const d of [-1,1]){
+      const X=d*32
+      if(theme==='School'||sandstone)for(let y=10;y>16-h;y-=7){
+        line('#522e3255',0,y,X,y-16)
+        for(let a=y%2?6:14;a<32;a+=16)line('#63363066',a*d,y-a/2,a*d,y-a/2+6)
+      }
+      line(style[3],0,10,X,-6,9)
+      line('#fff4cd',0,4,X,-12,2)
+      line('#ffffff77',0,17-h,X,1-h,2)
+      if(v===1||v===2){
+        poly(ink,2*d,21-h,30*d,7-h,30*d,-12,2*d,2)
+        poly('#75acbf',4*d,22-h,28*d,10-h,28*d,-13,4*d,-1)
+        poly('#bfe7e8',4*d,22-h,27*d,11-h,4*d,-9)
+        line(white,16*d,15-h,16*d,-7,2)
+        line(style[0],2*d,2,30*d,-12,3)
+      }
     }
     return
   }
@@ -190,16 +214,11 @@ function actor(p:Pen,role:Walker['role'],v:number,frame:number){
     box(dark,11,-25,2,2);box('#b57138',5,-33,4,8);oval(ivory,-13,-14,4,3);return
   }
   if(role==='AIG'){
-    oval('#4da6bd',0,-6,7,3);oval('#b7ffff',0,-7,4,2)
-    oval(ink,0,-17,11,11);oval('#b6c7d6',0,-17,10,10)
-    oval(white,-1,-19,9,8)
-    box('#344662',-3,-17,7,3);box('#52cfc8',-2,-17,4,2)
-    for(const d of [-1,1]){oval(ink,d*12,-17,4,8);oval(white,d*12,-18,3,7)}
-    line(ink,0,-42,0,-51,2);oval('#8bf8ff',1,-51,3,3)
-    oval(ink,0,-34,18,14);oval('#a6b7c9',0,-35,17,13)
-    oval(white,-1,-37,16,11);oval('#172c40',2,-34,14,8)
-    for(const x of [-3,6]){box('#319fba',x,-37,4,7);box('#baffff',x,-37,3,5)}
-    box('#ffb843',-18,-35,4,7)
+    oval('#e3e6df',0,-21,17,17)
+    oval('#080910',0,-21,16,16)
+    oval('#171922',-1,-23,14,13)
+    oval('#292b33',-4,-30,8,4)
+    for(const x of [-6,6])oval(white,x+v,-21,2,frame?1:5)
     return
   }
   const taller=role!=='Student'?5:0
@@ -416,7 +435,7 @@ function furniture(ctx:Ctx,o:Item,powered:boolean,v:number){
   if(k==='barrier'){stamp('object.crate');for(let x=-16;x<13;x+=8)line('#ffcc44',x,-20,x+6,-13,4);return}
   box(ink,-11,-16,22,17);box('#c44932',-9,-14,18,13);box(ivory,-7,-9,14,2)
 }
-export function atlas(){
+export function atlas(theme='School'){
   const cache=new Map<string,HTMLCanvasElement>()
   function get(key:string,draw:(c:Ctx)=>void){
     if(!cache.has(key)){
@@ -427,8 +446,8 @@ export function atlas(){
     return cache.get(key)!
   }
   return {
-    wall:(v:number,outside:boolean,sandstone:boolean,hull:boolean)=>get('wall'+v+outside+sandstone+hull,c=>wall(pen(c),v,outside,sandstone,hull)),
-    prop:(o:Item,power:boolean,v:number)=>get(o.type+o.state+power+v+(['door','appliance','resource'].includes(o.type)?o.name:''),c=>furniture(c,o,power,v)),
+    wall:(v:number,outside:boolean,sandstone:boolean,hull:boolean)=>get('wall'+v+outside+sandstone+hull,c=>wall(pen(c),v,outside,sandstone,hull,theme)),
+    prop:(o:Item,power:boolean,v:number)=>get(o.type+o.state+power+v+o.name,c=>{if(!detail(pen(c),o,theme,v,power))furniture(c,o,power,v)}),
     avatar:(a:Walker,v:number,f:number)=>get(a.role+v+':'+f,c=>actor(pen(c),a.role,v,f))
   }
 }
