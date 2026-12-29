@@ -4,6 +4,7 @@ import type {Item} from './model.ts'
 // Cap, sunlit face, shaded face, trim and panel height.
 export const finishes:Record<string,[string,string,string,string,number]>={
   Laboratory:['#e2f5fa','#80b6c5','#497387','#24687a',47],
+  House:['#fff1d4','#efd8b4','#c39a77','#835443',42],
   School:['#ffdfaf','#bf694c','#88423b','#447574',43],
 }
 export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
@@ -35,6 +36,24 @@ export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
       box('#58cbd0',-11,-41,19,41);oval('#2e786c',0,-21,7,12)
       for(let j=0;j<7;j++)oval('#a9ff99',j%3*4-5,-10-j*3,3,3)
       box('#ddffff',-11,-38,2,31);oval(ink,0,-43,15,7);oval('#bcced6',0,-46,13,5)
+      return true
+    }
+  }
+  if(theme==='House'){
+    if(k==='sofa'){
+      poly('#3e373a',-22,-10,0,-21,22,-10,22,0,0,11,-22,0)
+      poly('#964d3c',-22,-13,0,-2,0,9,-22,-2)
+      poly('#b95e40',0,-2,22,-13,22,-2,0,9)
+      poly('#ee9769',-22,-13,0,-24,22,-13,0,-2)
+      poly('#cf734f',0,-24,0,-38,22,-27,22,-13)
+      line('#ffbd81',0,-38,21,-28,3)
+      if(v===1)oval('#ffe79e',9,-18,7,7)
+      return true
+    }
+    if(k==='lamp'){
+      oval(ink,0,0,10,5);box('#987449',-2,-47,4,46)
+      poly('#e8a765',-14,-34,-9,-53,9,-53,14,-34)
+      oval('#fff4bb',0,-34,14,5);oval('#ffdd94',0,-53,9,4)
       return true
     }
   }
