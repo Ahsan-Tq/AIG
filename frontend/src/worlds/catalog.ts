@@ -18,7 +18,7 @@ register('Forest','Follow woodland trails and forage by the river.',forest,96*44
 import {mountain} from './mountain.ts'
 register('Mountain','Climb past the falls and enter the crystal cave.',mountain,96*42+52)
 import {archipelago} from './archipelago.ts'
-register('Archipelago','Sail between two islands and search the wreck.',archipelago,128*62+37)
+register('Archipelago','Sail between two islands and search the wreck.',archipelago,128*64+55)
 import {desert} from './desert.ts'
 register('Desert','Explore a sandstone village beyond the dunes.',desert,128*63+60)
 import {city} from './city.ts'

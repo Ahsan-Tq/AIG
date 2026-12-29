@@ -1,4 +1,29 @@
-# Phase 3.5.1 · Manual Sandbox
+# Sandbox world art and environment pass
+
+The gallery and manual sessions use the same world factories and renderer. The new two-eyed sphere moves with the player, blinks and looks left or right. Hover over a tile or object for context. To see the disk from the station, choose Space → Travel to… → Observatory. To fly, return to the dock, board and choose Observation orbit.
+
+| World | Local checkpoint | Visual changes |
+| --- | --- | --- |
+| School | 347c16a | Brick walls, locker faces, classroom storage |
+| Laboratory | 206a3b0 | Glazed workcells, manipulators, culture tanks |
+| House | 26ea50a | Upholstery, lamps, media storage and residential finishes |
+| Forest | 29ffaad | Varied canopies, undergrowth, bridge rails and shaded trails |
+| Mountain | ed395d0 | Twin crags, snow, waterfall shelf and mineral formations |
+| Archipelago | de05fc7 | Different coasts, pools, eastern cliffs, moving surf and wreck |
+| Desert | 8151341 | Varied footprints, arched doors, striped stalls and winding lane |
+| City | 2db85bd | Civic, retail and fuel station finishes, canopies and larger cars |
+| Warehouse | a249ef6 | Racks, forklifts, loading bay markings and powered conveyors |
+| Space | 7200072 | Floating hull, skyway, telescope and animated accretion disk |
+
+## Artwork and checks
+
+Codex authored the new Canvas artwork in frontend/src/worlds/materials.ts, art.ts and view.ts using the project's pixel primitives. No third-party art was added. World-specific details combine with shared terrain, windows, doors, furniture and state variants. Variation counts differ by setting. The 20-variation target was not verified as 20 distinct designs in every collection.
+
+The updated suite passed 259 backend fixture tests and 55 frontend tests. The production build passed. The existing Starlette deprecation and large Phaser bundle warnings remain. Route tests include both docks, shuttle return, floor changes and cave access. New tests run the manipulator, telescope and conveyor and check climate and floor metadata. All ten renderer captures were inspected using a temporary Node Canvas harness at fixed viewpoints. In the browser all ten cards opened and returned without console errors. The live walk to the observatory exposed clipping on narrow screens. A second walk verified the responsive framing fix.
+
+Weather uses screen effects with grid-based precipitation exclusions. Building outlines and effects are approximate. The black hole uses stylized animation. The telescope runs a timed equipment cycle. Forklifts, pallets and road signals are scenery. The original scenario archive is unchanged. No external provider, learning system or runtime art service is involved.
+
+## Earlier baseline · Phase 3.5.1 · Manual Sandbox
 
 The active checkout started with School. The development workspace contained drafts of the other nine maps. This release reuses those layouts and the school engine. Each world has a local Git checkpoint. No changes were pushed.
 
@@ -19,7 +44,7 @@ Open Sandbox and choose a card. Click walkable ground or pick a destination unde
 | Warehouse | 64 × 64 | Inspect a crate and take the stairs to the mezzanine. | 2fe65d6 |
 | Space | 96 × 96 | Travel to Airlock, board the shuttle and select Observation orbit. Return to dock and disembark. | 65442e4 |
 
-## Verification
+## Earlier verification
 
 - Backend — 259 pytest tests passed with one dependency deprecation warning. These use fixtures and mocked external providers.
 - Frontend — 53 Node tests passed, including 10 School tests and 11 gallery and world tests. The TypeScript and Vite production build passed with a chunk-size warning for the existing Phaser scene.

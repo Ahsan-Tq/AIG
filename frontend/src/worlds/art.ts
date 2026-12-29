@@ -108,6 +108,9 @@ export function floors(map:MapData,center?:{x:number;y:number}){
         p.line('#edfff7',-14,2,12,-2,3)
       }
     }
+    if(map.theme==='Forest'&&floor==='trail'){
+      for(const d of [-1,1])p.oval('#72523655',d*8,v-5,3,2)
+    }
     if(map.theme==='Space'){
       p.poly('#18305c99',-32,0,0,-16,32,0,0,16)
       for(const d of [-1,1]){
@@ -361,11 +364,7 @@ function furniture(ctx:Ctx,o:Item,powered:boolean,v:number){
   if(k==='well'){prism(p,0,10,23,18,[steel,'#826656','#654437']);oval('#44bcd2',0,-18,13,6)
     for(const x of [-15,13])box(dark,x,-45,4,35);prism(p,0,-31,22,5,timber);return}
   if(k==='wreck'){prism(p,0,8,28,12,timber);box(dark,0,-36,5,29);line(dark,1,-36,21,-27,4);return}
-  if(k==='singularity'){
-    oval('#331e45',0,-30,51,49);oval('#f47936',0,-30,41,40);oval('#ffeda4',0,-30,38,37)
-    oval('#070510',0,-30,34,34);oval('#f49839',0,-30,52,6);oval('#ffe4a2',0,-30,51,2)
-    return
-  }
+  if(k==='singularity')return // Drawn at world scale by the orbital renderer.
   if(k==='tree'){stamp(v===3?'object.pine':'object.tree','green',1.35+v*.085);return}
   if(k==='plant'||k==='flowers'){stamp(k==='plant'?'prop.plant':'object.flowers');return}
   if(k==='bush'){for(const x of [-10,9,1]){oval('#386043',x,-8,13,10);oval('#7ea643',x,-12,11,8);oval('#baca61',x-3,-15,6,4)}return}

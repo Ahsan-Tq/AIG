@@ -78,6 +78,21 @@ export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
     }
   }
   if(theme==='Forest'){
+    if(k==='bush'&&v<3){
+      for(const d of [-1,0,1]){
+        const x=d*11,y=d*3
+        if(v===0){
+          box(white,x-2,y-13,5,15);oval('#923b28',x,y-14,9,5)
+          oval('#f76738',x-2,y-16,6,3);box(white,x-4,y-18,3,3)
+        }else if(v===1){
+          for(let j=-2;j<=2;j++)line(j%2?'#84b83d':'#326845',x,y,x+j*6,y-21+j*j*3,4)
+        }else{
+          box('#694732',x-7,y-15,15,17);oval('#cc9756',x,y-14,7,4)
+          oval('#f7d790',x,y-15,4,2)
+        }
+      }
+      return true
+    }
     if(k==='tree'&&v!==3){
       const c=[['#193f35','#246447','#4b9153','#94be54'],['#384c32','#778336','#b79c35','#edbf56'],['#1c3537','#23584d','#387868','#649968']][v]
       oval('#213a3244',6,2,32,12)
@@ -90,6 +105,14 @@ export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
     }
   }
   if(theme==='Mountain'){
+    if(n==='Stalagmite'){
+      for(const d of [-1,1,0]){
+        const x=d*11,h=d?25:53
+        poly('#474960',x-11,1,x,-h,x+11,4)
+        poly('#9198b0',x-11,1,x,-h,x+1,3)
+      }
+      return true
+    }
     if(n==='Crag'){
       const h=65+v*8
       poly('#424858',-34,-4,-7,-h,13,-h+15,34,-3,0,14)
@@ -160,6 +183,13 @@ export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
     }
   }
   if(theme==='Warehouse'){
+    if(n==='Lift'||n==='Scanner'){
+      box('#323e49',-22,-32,44,34);box('#e7aa43',-21,-29,42,9)
+      for(const d of [-1,1])box('#606e80',d*19-3,-63,6,63)
+      box('#efb330',-22,-66,44,6)
+      box(o.state==='Running'?'#5ddff3':'#ed6657',-13,-47,26,3)
+      return true
+    }
     if(n==='Forklift'){
       box('#ee9826',-28,-28,45,28);box(ink,-20,-51,5,25)
       box(ink,6,-56,5,38);box('#ffc84f',-24,-56,36,6)
@@ -188,7 +218,21 @@ export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
       return true
     }
   }
-  if(theme==='Space'){
+  if(theme==='Space'||n==='Oscilloscope'){
+    if(n==='Module 4'||n==='Module 5'||n==='Oscilloscope'){
+      const glow=o.state==='Broken'?'#fc6652':power?'#91fff4':ink
+      oval(ink,0,0,21,10)
+      box('#364b65',-19,-45,38,46)
+      if(n==='Module 4'){
+        for(let j=0;j<5;j++){oval('#61768c',0,-j*11,19,8);oval(glow,0,-j*11-3,16,5)}
+      }else{
+        box(ink,-15,-39,30,22)
+        for(let x=-13;x<14;x++)box(glow,x,-29+Math.sin(x*.55)*6,2,2)
+        for(const x of [-12,-3,6])box(white,x,-10,5,3)
+      }
+      oval('#9db3c6',0,-49,19,7)
+      return true
+    }
     if(n==='Telescope'){
       for(const x of [-16,0,16])line('#92b3c7',0,-34,x,3,4)
       line(ink,-19,-37,23,-61,23);line(white,-18,-37,20,-59,17)

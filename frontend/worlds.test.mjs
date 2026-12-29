@@ -170,3 +170,29 @@ test('world-specific events change the simulation locally',()=>{
     }
   }
 })
+
+test('new workstations, telescope and conveyor are reachable and operational',()=>{
+  for(const [name,unit,action,result] of [
+    ['Space','Telescope','Run','Complete'],
+    ['Laboratory','Manipulator','Run','Complete'],
+    ['Warehouse','Conveyor','Start','Running']
+  ]){
+    const s=new Session(worlds.find(w=>w.title===name).create())
+    s.options.enabled=[]
+    const target=[...s.map.objects.values()].find(o=>o.name===unit)
+    assert.ok(s.request(target,action),name)
+    for(let j=0;j<1200;j++)s.step()
+    assert.equal(target.state,result,name)
+    assert.ok(!['Rain','Snow','Storm'].includes(s.weather)||name!=='Space')
+  }
+})
+
+test('dry and orbital climates and linked floor materials remain local',()=>{
+  for(const w of worlds){
+    const m=w.create()
+    assert.equal(m.theme??'School',w.title)
+    if(m.stairs)assert.equal(m.stairs.to.theme,m.theme)
+    if(['Space','Desert'].includes(w.title))assert.ok(!m.climates.includes('Rain'))
+    if(w.title==='Mountain')assert.ok(m.climates.includes('Snow'))
+  }
+})

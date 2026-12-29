@@ -42,7 +42,8 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     }
     goal.z=z
   }
-  function follow(reset=false){following=true;if(reset||goal.z<.52)goal.z=1}
+  let framed=false
+  function follow(reset=false){following=true;if(reset)framed=false;if(reset||goal.z<.52)goal.z=1}
   function fit(){
     following=false
     goal={x:0,y:N*16-16,z:Math.min(w/(N*64+128),h/(N*32+180))}
@@ -286,12 +287,13 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     }
     c.resetTransform()
     const sun=Math.cos(Math.PI*s.minute/300)
-    const indoor=['Laboratory','Warehouse','Space'].includes(map.theme??'')||s.weather==='Still'
+    const indoor=map.theme==='Space'||map.climates?.includes('Still')===true
     cloud=mix(cloud,indoor||s.weather==='Clear'?0:1,.025)
     mist=mix(mist,['Fog','Sandstorm','Storm'].includes(s.weather)?1:0,.025)
     wet=mix(wet,!indoor&&['Rain','Storm','Snow'].includes(s.weather)?1:0,.025)
     c.fillStyle=s.outage?'#0f153598':indoor?'#3754990a':'rgba(255,176,77,'+(.045+sun*.035)+')'
     c.fillRect(0,0,w,h)
+    if(map.gravity&&s.weather==='Eclipse'){c.fillStyle='#10133550';c.fillRect(0,0,w,h)}
     if(s.alarm){c.fillStyle='#e65b3426';c.fillRect(0,0,w,h);label('ORBITAL ALERT',w/2,42)}
     if(!indoor){
       c.globalAlpha=cloud*.24
@@ -317,7 +319,7 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
           if(!['grass','ocean','water','trail','deck','snow','rubber','brick','sand','stone','road'].includes(map.tiles[i]?.floor))continue
           if(levels.some(l=>{
             const t=map.tiles[at(Math.round(b+a+l/4),Math.round(b-a+l/4))]
-            return t?.level===l&&(t.wall||['wood','tile','hall','rug','linoleum','court'].includes(t.floor)||t.zone==='Garage')
+            return t?.level===l&&(t.wall||['wood','tile','hall','rug','linoleum','court'].includes(t.floor)||t.zone==='Garage'||t.zone==='Distribution hall'||t.zone==='Mezzanine'||t.zone==='Concourse')
           }))continue
           c.moveTo(x,y);c.lineTo(x-2,y+(snow?2:10))
         }
@@ -332,8 +334,9 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       c.drawImage(sprites.avatar(s.aig,Math.sign(bot.x-px(s.aig.previous))*3,s.tick%91>87?1:0),-52,-100+Math.round(Math.sin(s.tick/6)*2))
       c.resetTransform()
       if(hover===s.aig.cell)label('AIG',x,Math.round(y-43*scale))
-      const o=map.objects.get(hover)
-      if(o&&(Math.abs(px(hover)-bot.x)>44||Math.abs(py(map,hover)-bot.y)>72))label(o.name,clamp(px(hover)*z+ox,70,w-70),Math.max(19,py(map,hover)*z+oy-50*z))
+      const o=map.objects.get(hover)??s.selected
+      if(!o&&hover>=0&&map.tiles[hover])label(map.tiles[hover].zone,clamp(px(hover)*z+ox,70,w-70),Math.max(21,py(map,hover)*z+oy-18))
+      if(o&&(Math.abs(px(o.cell)-bot.x)>44||Math.abs(py(map,o.cell)-bot.y)>72))label(o.name,clamp(px(o.cell)*z+ox,70,w-70),Math.max(19,py(map,o.cell)*z+oy-50*z))
     }
   }
   function loop(now:number){
@@ -347,7 +350,15 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
     }
     if(map!==s.map){refresh();return}
     const bot=location(s.aig)
-    if(following){goal.x=bot.x;goal.y=bot.y-28+(s.zone==='Observatory'?186:map.vehicle?.kind==='Shuttle'&&map.vehicle.aboard?90:0)}
+    if(following){
+      const observing=s.zone==='Observatory'
+      if(observing&&!framed&&w&&h)goal.z=Math.min(goal.z,w/620,h/640)
+      framed=observing
+      const hole=map.gravity?point(map.gravity):bot
+      const look=observing?clamp(1.6-goal.z,.1,1):0
+      goal.x=bot.x+clamp((hole.x-bot.x)*look,-w*.29/goal.z,w*.29/goal.z)
+      goal.y=bot.y-28+(observing?Math.min(225,h*.34/goal.z):map.vehicle?.kind==='Shuttle'&&map.vehicle.aboard?90:0)
+    }
     const ease=1-Math.exp(-dt*12)
     for(const k of ['x','y','z'] as const){
       if(cam[k]!==goal[k]){
