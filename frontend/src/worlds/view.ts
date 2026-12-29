@@ -170,7 +170,7 @@ export function mount(canvas:HTMLCanvasElement,s:Session,preview:number|undefine
       const p=point(i)
       if(!visible(p))continue
       const outer=map.theme==='Desert'?map.tiles[i].zone.charCodeAt(6)%2===1:!!map.tiles[i].exterior
-      queue.push({...p,image:sprites.wall((xOf(i)+yOf(i))%6,outer,map.theme==='Desert',!!map.gravity),fade:true})
+      queue.push({...p,image:sprites.wall((xOf(i)+yOf(i))%6,outer,map.theme==='Desert',!!map.gravity,map.tiles[i].zone),fade:true})
     }
     for(const o of map.objects.values()){
       const p=point(o.cell)

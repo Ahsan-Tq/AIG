@@ -269,6 +269,7 @@ function furniture(ctx:Ctx,o:Item,powered:boolean,v:number){
   }
   if(k==='stairs'){for(let j=0;j<6;j++)prism(p,-17+j*6,10-j*3,13,5+j*5,timber);return}
   if(k==='car'){
+    ctx.scale(1.52,1.45)
     const paint=[navy,timber,['#f49a7a','#cd5541','#933024'],['#f1f4ea','#bccbce','#7d9aa1']][v]
     prism(p,0,12,29,15,paint);prism(p,0,-6,19,10,navy)
     line('#99d6da',-17,-23,0,-14,4);line('#f6e2b4',-24,-11,-20,-9,3)
@@ -467,7 +468,10 @@ export function atlas(theme='School'){
     return cache.get(key)!
   }
   return {
-    wall:(v:number,outside:boolean,sandstone:boolean,hull:boolean)=>get('wall'+v+outside+sandstone+hull,c=>wall(pen(c),v,outside,sandstone,hull,theme)),
+    wall:(v:number,outside:boolean,sandstone:boolean,hull:boolean,zone:string)=>{
+      const skin=theme!=='City'?theme:zone==='Market'?'Market':zone==='Gas station'?'Depot':theme
+      return get('wall'+v+outside+sandstone+hull+skin,c=>wall(pen(c),v,outside,sandstone,hull,skin))
+    },
     prop:(o:Item,power:boolean,v:number)=>get(o.type+o.state+power+v+o.name,c=>{if(!detail(pen(c),o,theme,v,power))furniture(c,o,power,v)}),
     avatar:(a:Walker,v:number,f:number)=>get(a.role+v+':'+f,c=>actor(pen(c),a.role,v,f))
   }

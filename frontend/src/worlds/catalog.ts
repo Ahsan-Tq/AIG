@@ -22,7 +22,7 @@ register('Archipelago','Sail between two islands and search the wreck.',archipel
 import {desert} from './desert.ts'
 register('Desert','Explore a sandstone village beyond the dunes.',desert,128*63+60)
 import {city} from './city.ts'
-register('City','Cross busy streets to the market and fuel station.',city,96*52+66)
+register('City','Cross busy streets to the market and fuel station.',city,96*60+65)
 import {warehouse} from './warehouse.ts'
 register('Warehouse','Inspect deliveries and climb to the mezzanine.',warehouse,64*36+31)
 import {space} from './space.ts'

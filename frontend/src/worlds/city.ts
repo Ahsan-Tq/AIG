@@ -21,6 +21,13 @@ export function city(){
   for(const x of [9,16,25,32,61,69,76,83]){
     add('plant',x,10,'Fern');add('bench',x,31,'Seat')
   }
+  for(const x of [58,64,70,76]){
+    add('sign',x,62,'Service canopy')
+    add('lamp',x+1,65,'Forecourt light')
+  }
+  for(const x of [40,52])add('sign',x,43,'Traffic signal')
+  for(const x of [16,26,66,78])for(let y=10;y<=30;y++)if(y%8>2&&!m.objects.has(id(x,y)))m.tiles[id(x,y)].wall='y'
+  for(const x of [12,32,60,80])add('tree',x,40,'Street maple')
   for(const x of [58,64,70,76])add('pump',x,61,'Fuel pump','Off')
   for(const x of [10,15,20,30,35])for(const y of [62,74])add('car',x,y,'Parked car')
   for(let x=5;x<96;x+=9){add('tree',x,55,'Plane tree');add('lamp',x,42,'Street light');add('bench',x,53,'Seat')}

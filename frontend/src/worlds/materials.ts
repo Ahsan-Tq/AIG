@@ -9,6 +9,9 @@ export const finishes:Record<string,[string,string,string,string,number]>={
   Mountain:['#dce2e1','#989593','#595c69','#524d54',51],
   Archipelago:['#ffe49a','#c48550','#875639','#408481',35],
   Desert:['#ffdfa3','#d88e4e','#a76236','#9a4933',44],
+  Market:['#ffe3a0','#bd6950','#9b453c','#208478',41],
+  Depot:['#fbf3d9','#bdcdd0','#798e98','#cb3e32',38],
+  City:['#d9e6eb','#6995ac','#476780','#253e58',49],
   School:['#ffdfaf','#bf694c','#88423b','#447574',43],
 }
 export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
@@ -126,6 +129,20 @@ export function detail(p:Pen,o:Item,theme:string,v:number,power:boolean){
         poly(j%2?'#c43e32':white,x-5,-63,x+4,-63,x+7,-42,x-2,-42)
         oval(j%2?'#ac2a1c':'#efd2ab',x+2,-42,4,4)
       }
+      return true
+    }
+  }
+  if(theme==='City'){
+    if(n==='Service canopy'){
+      for(const x of [-28,26])box(ink,x,-69,5,70)
+      poly('#ac3228',-50,-65,0,-40,50,-65,50,-76,-50,-76)
+      poly(white,-50,-76,0,-100,50,-76,0,-51)
+      line('#f8c747',-49,-68,0,-44,3);line('#f8c747',49,-68,0,-44,3)
+      return true
+    }
+    if(n==='Traffic signal'){
+      box(ink,-2,-65,5,66);box(ink,-8,-79,16,38)
+      for(let j=0;j<3;j++)oval(['#ee6346','#edb541','#51b36c'][j],0,-72+12*j,4,4)
       return true
     }
   }
