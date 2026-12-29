@@ -102,6 +102,10 @@ export function floors(map:MapData,center?:{x:number;y:number}){
       }
     }
     ctx.drawImage(cache.get(key)!,-33,-17)
+    if(map.theme==='Laboratory'&&['hall','tile','linoleum'].includes(floor)){
+      p.poly('#6499c591',-32,0,0,-16,32,0,0,16)
+      if(y===28||y===34)p.line('#faf8b0',-16,-8,16,8,4)
+    }
     if(floor==='deck'){
       for(const d of [-1,1])if(map.tiles[i+d*N]?.floor==='water'){
         p.box('#593928',-16*d-2,-10+8*d,5,13)
@@ -166,7 +170,7 @@ function wall(p:Pen,v:number,outer:boolean,sandstone:boolean,hull:boolean,theme:
       line(style[3],0,10,X,-6,9)
       line('#fff4cd',0,4,X,-12,2)
       line('#ffffff77',0,17-h,X,1-h,2)
-      if(v===1||v===2){
+      if(theme==='Laboratory'||v===1||v===2){
         poly(ink,2*d,21-h,30*d,7-h,30*d,-12,2*d,2)
         poly('#75acbf',4*d,22-h,28*d,10-h,28*d,-13,4*d,-1)
         poly('#bfe7e8',4*d,22-h,27*d,11-h,4*d,-9)

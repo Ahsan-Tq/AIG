@@ -13,6 +13,11 @@ export function laboratory(){
       else add('apparatus',x+a,y+b,['Spectrometer','Oscilloscope','Analyzer'][j%3],'Ready')
       add('table',x+a+1,y+b,'Lab bench')
     }
+    if(j!==6){
+      add('apparatus',x+5,y+6,'Manipulator','Ready')
+      for(const b of [4,8,12])add('plant',x+1,y+b,'Culture tank')
+      for(const b of [10,11,12,13,14])m.tiles[id(x+7,y+b)].wall='y'
+    }
     add('cabinet',x+2,y+2,'Instruments','Closed','Probes')
   })
   for(const x of [6,14,22,40,48,56]){add('plant',x,28,'Fern');add('bench',x,34,'Seat')}
