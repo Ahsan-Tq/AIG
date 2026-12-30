@@ -10,7 +10,6 @@ import { get, research, type Entry, type Library, type Progress } from './api'
 import { Counter, Feed, Response } from './Panels'
 import { KnowledgeGraph, rememberGraph } from './Graph'
 import { Orb } from './Orb'
-import { Worlds } from './worlds/Worlds'
 import './style.css'
 
 const pages = { Research: Telescope, Knowledge: Database, Sandbox: Box }
@@ -172,7 +171,7 @@ function App() {
           </button>)}
         </>}
       </section>}
-      <Worlds active={page === 'Sandbox'}/>
+      {page === 'Sandbox' && <section aria-label="Sandbox" />}
     </main>
     <dialog ref={settings} className="panel" aria-label="Provider settings">
       <div className="row"><h2>Provider settings</h2>

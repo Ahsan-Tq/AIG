@@ -6,25 +6,9 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 
 [AI concepts and tests](AI_CONCEPTS.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Architecture decisions](DECISIONS.md) · [AI disclosure](AI_USAGE.md)
 
-## Isometric Sandbox
+## Sandbox
 
-Choose **Sandbox** and click a preview to enter that world. **Worlds** returns to the gallery. All [ten worlds](SANDBOX_PROGRESS.md) run locally with manual controls and seeded events. Loading them requires no API key. In School, AIG starts in the hallway. Ten students, two teachers and a caretaker follow a repeating school day.
-
-- Click a floor tile or use **Travel to…** to visit any room. Click an object and choose an action. AIG walks within reach before acting. A locked door needs an unlock action.
-- Drag or use arrow keys to pan. Scroll or press **+** and **−** to zoom. **World overview** shows all rooms. **Home** or **Reset camera** resumes following AIG.
-- Try “go to classroom 1A”, “read a book”, “open a locker”, “turn off a switch”, “repair a computer” or “stop”. Commands follow a small local grammar. For a particular object, select it first or specify its room, such as “open a cabinet in the library”.
-- **Pause** freezes simulation time. Commands can queue while paused. **Play** resumes. The bell icon enables optional audio. **Experiment settings** controls the seed, incident interval and individual incident types. Use **Restart with seed** to replay a run. For comparable results, repeat actions at the same simulated times.
-- Switching to Research or Knowledge suspends the session. **Reset**, leaving through **Worlds** or reloading starts a fresh session. The personality panel shows the inactive schema. AIG has no autonomous control or experiential learning.
-
-### Scenario archive
-
-Choose **Sandbox → Scenario archive** to inspect earlier SQLite snapshots in Phaser. Drag, zoom, inspect objects and open **Specification**. These previews remain static. The old generation endpoint and its validation, caching and provider configuration remain available for legacy clients. The world selector does not submit generation requests.
-
-### Free-tier limits
-
-Research, graph extraction and the legacy scenario API share a serialized model adapter per backend process. It tracks remaining requests and tokens, reset durations and Retry-After. Short known cooldowns (up to 60 seconds) allow one cancellable Sandbox wait. Daily exhaustion, unknown timing and longer waits return an error without an automatic retry. Research reports the cooldown immediately. A simultaneous duplicate receives HTTP 409. The cache and local variations work without a key.
-
-Reset estimates depend on provider headers. Restarting clears in-memory cooldowns. AIG cannot increase your free allowance or verify the account billing tier. Use a free account. No fallback provider is configured.
+The Sandbox tab opens an empty workspace. The previous implementation is archived in the local Git tag `sandbox-before-complete-reset`.
 
 ## How a question is answered
 
@@ -156,20 +140,6 @@ To verify in a browser without spending provider quota, use a question already i
 
 4. At [the offline test instance](http://127.0.0.1:8012/) repeat step 2. If Knowledge contains “What are black holes?”, submit “Define black holes.” with the default threshold. Expect a scored match and the same answer and counts. “How do black holes form?” requires evidence review if only the definition is saved. Without keys that request should stop. **Research again** should also report missing keys. Stop the test instance with Ctrl+C.
 
-### Sandbox checks without provider quota
-
-After building the frontend, run the following in PowerShell from the repository root. The last command starts a separate test server with 17 saved scenarios in temporary SQLite.
-
-```powershell
-$env:PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
-node --test frontend/*.test.mjs
-& $env:PYTHON -m backend.tests.render_fixtures --serve
-```
-
-Open [the isolated library](http://127.0.0.1:8019/), choose **Sandbox → Scenario archive** and select each saved scenario. Compare a sprite's position and interaction with **Specification**. This test server accepts only its 17 fixture prompts and discards its library when stopped with Ctrl+C.
-
-Run `.\.venv\Scripts\python.exe -m pytest -q backend/tests/test_scenarios.py backend/tests/test_composition.py backend/tests/test_geography.py` in PowerShell to exercise both legacy and current scenarios. If a scenario is already saved, use the offline test instance above. Open it from **Sandbox → Scenario archive** and compare the seed and target after reloading.
-
 ### Graph checks without provider quota
 
 ```powershell
@@ -181,8 +151,6 @@ The first command runs the isolated graph regression cases. The second reads the
 
 ## API
 
-- POST /api/scenarios accepts `{"prompt":"Explore a forest as a botanist."}`. Empty or oversized descriptions return 422 and a missing model key returns 503 for uncached model-dependent prompts. Add `"vary":true` to rebuild a cached version 3 plan locally. Read newline-delimited JSON through `error` or `complete`. Only the latter includes a committed `scenario` with id, prompt and world.
-- GET /api/scenarios lists saved summaries newest first. GET /api/scenarios/{id} revalidates the saved specification, returning 404 for a missing record or 422 for invalid data.
 
 - GET /api/graph/hierarchy returns the eight nested roots with direct and descendant concept IDs and organizational relation type `belongs_to`.
 - GET /api/graph returns concept IDs, names and display categories, explicit edges with polarity and conflict IDs, and the pending count.
@@ -202,17 +170,6 @@ The first command runs the isolated graph regression cases. The second reads the
 
 | File | Responsibility |
 | --- | --- |
-| [backend/scenario_registry.py](backend/scenario_registry.py) | Supported settings, terrain, objects and interaction effects |
-| [backend/repair.py](backend/repair.py) | Normalize new proposals and resolve unambiguous object references before strict validation |
-| [backend/intent.py](backend/intent.py) | Structured scene requirements, supported relations and explicit prompt checks |
-| [backend/geography.py](backend/geography.py) | Heightmaps, connected waterways and paths, room plans, placement and geometry checks |
-| [frontend/src/sandbox/landscape.ts](frontend/src/sandbox/landscape.ts) | Sloped tiles, banks, crossing materials and layered terrain |
-| [backend/scenarios.py](backend/scenarios.py) | Plan validation, seeded construction, structural checks and progress |
-| [frontend/src/sandbox/WorldView.tsx](frontend/src/sandbox/WorldView.tsx) | Camera controls, read-only selection and viewer lifecycle |
-| [frontend/src/sandbox/scene.ts](frontend/src/sandbox/scene.ts) | Phaser scene assembly, sprite picking, object layers and markers |
-| [frontend/src/sandbox/world.ts](frontend/src/sandbox/world.ts) | World types, projection, depth, fit and cursor-relative zoom |
-| [frontend/src/sandbox/terrain.ts](frontend/src/sandbox/terrain.ts) and [sprites.ts](frontend/src/sandbox/sprites.ts) | Original material and sprite registries |
-| [frontend/src/Scenarios.tsx](frontend/src/Scenarios.tsx) | Prompt entry, saved scenarios and specification inspector |
 | [backend/main.py](backend/main.py) | Configuration, FastAPI routes, local lookup and provider preflight |
 | [backend/store.py](backend/store.py) | SQLite records, transactions, lineage, vectors and distinct URL counts |
 | [backend/entities.py](backend/entities.py) | Canonical names, reviewed aliases, types and predicate labels |

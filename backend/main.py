@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 from dotenv import dotenv_values
-from fastapi import Request, FastAPI, HTTPException, Path as PathParam, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -17,7 +17,6 @@ from .providers import ResearchError, configured_providers
 from .research import respond
 from .semantic import EmbeddingUnavailable, Memory, encode
 from .store import Store
-from . import scenarios
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -79,49 +78,6 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
             media_type="application/x-ndjson",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
-
-    pending = set()
-
-    @app.post("/api/scenarios")
-    async def generate_scenario(body: scenarios.Request, request: Request):
-        key = " ".join(body.prompt.casefold().split())
-        if key in pending:
-            raise HTTPException(409, "This environment is already being generated. Check Saved scenarios.")
-        match = scenarios.cached(store, body.prompt)
-        if body.vary and not match:
-            raise HTTPException(409, "Open a current saved plan before varying it.")
-        if (not match and "LLM_API_KEY" in missing and not scenarios.intent.local_landscape(body.prompt)
-                and not scenarios.intent.live_action(body.prompt)):
-            raise HTTPException(503, "Set LLM_API_KEY in .env and restart the backend to generate scenarios.")
-        async def stream():
-            try:
-                async for item in scenarios.generate(body.prompt, store, model, match=match,
-                                                     vary=body.vary, disconnected=request.is_disconnected):
-                    yield item
-            finally:
-                pending.discard(key)
-
-        pending.add(key)
-        return StreamingResponse(
-            stream(),
-            media_type="application/x-ndjson",
-            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
-        )
-
-    @app.get("/api/scenarios")
-    def list_scenarios():
-        return store.scenarios()
-
-    @app.get("/api/scenarios/{scenario_id}")
-    def reopen_scenario(scenario_id: int = PathParam(ge=1, le=2**63-1)):
-        row = store.scenario(scenario_id)
-        if row is None:
-            raise HTTPException(404, "Scenario not found.")
-        try:
-            world = scenarios.Scenario.model_validate_json(row["specification"])
-        except ValueError:
-            raise HTTPException(422, "Saved scenario failed validation.") from None
-        return {"id": row["id"], "prompt": row["prompt"], "world": world}
 
     @app.get("/api/knowledge")
     def knowledge():

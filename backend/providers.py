@@ -33,7 +33,6 @@ def parse_claims(raw):
 class LanguageModel(Protocol):
     async def explain(self, question: str, sources: list[Source], *, draft: str | None = None) -> str | Explanation: ...
     async def extract(self, evidence: list[dict]) -> list | None: ...
-    async def scenario(self, instructions: str, prompt: str, feedback: str | None) -> str: ...
 
 
 async def post(url, key, body, label, *, quota=None):
@@ -148,17 +147,6 @@ class ChatCompletions:
     async def extract(self, evidence):
         return parse_claims(await self._complete(EXTRACTION, {"evidence": evidence}))
 
-    async def scenario(self, instructions, prompt, feedback):
-        payload = {"description": prompt}
-        if feedback:
-            payload["correction"] = feedback
-            instructions += "\nRegenerate the complete JSON using the original description and correction."
-        options = {"max_completion_tokens": 2048}
-        if self.model.startswith("openai/gpt-oss-") and urlsplit(self.url).hostname == "api.groq.com":
-            options["reasoning_effort"] = "low"
-            options["response_format"] = {"type": "json_object"}
-        return await self._complete(instructions, payload, **options)
-
     async def _complete(self, instructions, payload, **options):
         body = {
             "model": self.model,
@@ -180,8 +168,6 @@ class ChatCompletions:
                 raise ValueError
             return answer.strip()
         except (KeyError, IndexError, TypeError, ValueError):
-            if "description" in payload:
-                raise ResearchError("The model returned an incomplete scenario. Try fewer objects.") from None
             raise ResearchError("The model did not return a complete explanation.") from None
 
 
