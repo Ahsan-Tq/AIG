@@ -1,4 +1,3 @@
-import {Archipelago} from './archipelago/Archipelago'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -172,7 +171,7 @@ function App() {
           </button>)}
         </>}
       </section>}
-      {page === 'Sandbox' && <Archipelago />}
+      {page === 'Sandbox' && <section aria-label="Sandbox" />}
     </main>
     <dialog ref={settings} className="panel" aria-label="Provider settings">
       <div className="row"><h2>Provider settings</h2>

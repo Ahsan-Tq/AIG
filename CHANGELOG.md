@@ -1,5 +1,9 @@
 # AIG changelog
 
+## Final Sandbox reset
+
+Retired the archipelago, navigation mechanics and artwork. The shared Sandbox tab opens an empty workspace. Recovery tag: `sandbox-final-before-reset`.
+
 Milestones follow the Git history. Phase 2A is the persistent recall milestone previously called Phase 2. The commit links identify the implementation reviewed for each phase.
 
 ## Scenario generation reliability

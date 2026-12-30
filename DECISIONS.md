@@ -1,76 +1,8 @@
 # AIG decisions
 
-## Ten shared-engine worlds
+## Sandbox reset
 
-The catalog in `frontend/src/worlds/catalog.ts` supplies ten world factories. Each gallery card draws a cropped map once with the shared renderer, then disposes the temporary view. Only the small preview canvas is cached. Selecting a card creates a fresh session. Leaving through Worlds releases the animation frame, input handlers, resize observer, terrain buffer and optional audio context. Each factory owns its tiles, objects, residents and schedules. Dimensions are per map. Fixed terrain equations and seeded planting add variation to authored outdoor landmarks. Only the experiment seed changes incident and NPC choices. Map drawing uses reusable local Canvas primitives.
-
-The same four-neighbor search handles land, boat and shuttle travel. Impassable tiles, water, space, occupied items and explicit hazard zones constrain navigation. Boats and shuttles switch traversal modes at paired dock cells. Gravity reduces shuttle speed near the black hole and a protected radius excludes entry. This is a game rule, with no orbital integration. The cave, mezzanine and upstairs use paired in-memory maps. A stair action changes the active map and remounts the camera while preserving both maps' objects. Inactive floors suspend movement.
-
-The app continues its normal startup health and memory reads. World selection, simulation and rendering have no provider dependency. Separate agent research, rewards and emotional changes remain deferred.
-
-## World 01 runs locally from an authored map
-
-The school needs repeatable room access, object identity and independent movement. A fixed map in `frontend/src/worlds/school.ts` owns the layout, places, resident roster and schedules. Each catalog entry supplies a fresh world factory. `model.ts` defines the row-major tile ID, collision and interaction records and four-neighbor breadth-first search. A closed unlocked door opens on passage. A locked door blocks routing. Object actions require an adjacent cell and are checked again on arrival.
-
-`simulation.ts` advances at 20 steps per second. A seeded pseudo-random sequence selects resident destinations, weather and incidents. The same settings and player actions at the same ticks reproduce an experiment. Wall-clock time and the display frame rate are excluded from these choices. Delayed frames have bounded catch-up. Crowds can delay a route. The floating AIG can pass a resident in a narrow aisle. Temporary incident locks release after 45 simulation seconds. Manual locks override the timer.
-
-`art.ts` caches the immutable terrain and small pixel sprites. `view.ts` draws visible walls, people and stateful objects by projected depth on Canvas 2D. Obstructing walls fade and AIG is drawn last. This keeps the live map independent of the older Phaser snapshot viewer. Only opening the archive requests saved scenario data. No change to research, graph storage or credentials is required.
-
-`Worlds.tsx` presents manual commands and current session data. The nine personality dimensions are optional across separate baseline, temporary and development records. Values remain unset until an agent design is approved. No biological needs or simulated emotional responses run here.
-
-## Repair the proposal before validating the world
-
-The strict snapshot reader also used to receive raw model plans. Missing defaults, extra model coordinates, display names used as references and common synonyms could reject a viable scene before the builder ran. The generic final error obscured the reason. The local downhill grammar also required text after the river.
-
-Keep saved snapshots on their existing validation path. For new prompts, use a full-match local grammar where available. Otherwise request a JSON object and normalize the proposal with `backend/repair.py`. Normalize compatible types, fill defaults, reject collisions and let the deterministic builder assign positions. Preserve object labels and resolve only unique bindings. One model correction remains available. Diagnostics use local messages and schema fields. Unsupported requests can yield an editable suggestion without a save.
-
-Village lanes are one-cell strips around a central block. Reserve them during placement, keep the central well clear of the spawn, and verify both lane and placement constraints. Windows, wells and palms reuse the existing sprite registry. No simulation rules or pathfinding were added.
-
-## Shared Groq quota and scenario reuse
-
-One ChatCompletions instance owns a lock and a monotonic cooldown. Check remaining tokens against an approximate input length plus 256 tokens before sending. Use the longest relevant reset and retry delay. With no usable timing, suppress immediate requests for 60 seconds or 24 hours for explicit daily exhaustion. Never loop on 429. Sandbox may wait once, independently of the existing invalid-plan correction. Cancellation aborts the stream. No credentials, response bodies or quota state are stored in SQLite.
-
-Reuse the existing scenarios table. A matching version 3 snapshot must pass Scenario validation before reuse. Local variation preserves the plan, reruns the builder with a new seed and commits only a validated result. Concurrent prompt matching folds whitespace and case. Persistent cache hits require exact trimmed text to preserve name and objective details.
-
-## Phase 3.2 refinement · Validate features against saved geometry
-
-A surface and an aisle could previously satisfy a mountain description with a flat scene. Version 3 separates the proposed scene from its constructed geometry. The configured Groq model describes required and optional features, object keys, placement, relations and equipment. Local English cues restore familiar omissions and reject some incompatible proposals. Unknown vocabulary, failed geometry or missing mandatory objects enter the existing single correction path. The system cannot independently recover every unfamiliar noun or interpret every negation.
-
-Store half-level heights, ordered river and route cells and room bounds in the existing scenario JSON. Keeping the river trace beneath a bridge allows checking both its continuity and the visible deck. Use a seeded generator and four-neighbor grid checks for reproducible placement. A connection around a river source keeps both banks in the same floor graph. Validate connected ground and access to props after placement. These checks establish structural connectivity only. There is no physical model of traversable slopes.
-
-Phaser bakes elevated maps into diagonal strips so the next ridge can cover earlier sprites. A flat interior still uses one ground canvas. The renderer derives textures and role equipment from local allowlists. The character and deck reserve foreground cells during placement. Large sprites may still obstruct other objects. Versions 1 and 2 read their stored layouts without generating geography or rewriting SQLite records.
-
-## Composed places and named objects
-
-The original validator required a preset key, matching keywords and integer counts of recognized objects. A hallway with lockers failed both the place and object checks. Version 2 keeps the six presets and permits a site assembled from a supported enclosure and surface. The setting label must occur in the prompt. It selects no code, CSS, sprite path or mechanic. Lighting or weather and terrain accents come from the enclosure and surface registries.
-
-The plan stores one descriptor per named prop key. For example, `"locker":{"name":"Locker","type":"storage","count":10,"color":"blue","material":"metal"}` produces ten separate IDs. All ten use the registered storage painter and the same validated attributes. A type determines the allowed interaction descriptors and height. The renderer uses color for texture selection. Material is descriptive. To add another shape, extend `PROPS` and the frontend `props` painters together, then extend the fixture and coverage checks.
-
-Integer counts keep their original meaning for registered components. In legacy saves, a site or named prop selects snapshot version 2. Version 1 retains its original fields and placement algorithm. Both versions use the same SQLite table and revalidate on read. Changing a type's semantics in a later release will require compatibility handling.
-
-## Phase 3.2 · Treat rendering as a read-only projection
-
-Use a lazy Phaser 3.90 Canvas scene embedded in React. Phaser handles rendering. React owns navigation, the accessible object list, resource quantities and the debug specification. The viewer receives a validated world as a prop. It has no provider, database or action interface. The backend retains authority over every cell and object.
-
-Bake terrain once per world and reuse its textures during zoom. Separate sprite instances retain their IDs, anchors and depth. Replace individual material definitions in `terrain.ts` or painters in `sprites.ts` by their existing keys. Sprite textures use an 80 × 80 canvas with a foot anchor at (40, 70). New art can preserve the anchor without changing generation. Unmapped tiles and sprites display in pink with their missing keys listed.
-
-The camera uses viewport dimensions and projected bounds. A ResizeObserver follows the host. On unmount React aborts input listeners, disconnects the observer and requests Phaser destruction. The next mount waits for Phaser's destruction event. The large game library loads only when opening a world. This trades a larger first viewer load for keeping Phaser outside the initial Research bundle.
-
-## Phase 3.1 · Separate interpretation from construction
-
-Groq receives a description and a bounded vocabulary. The response selects components, counts, resources and a layout. Python owns positions, identifiers, collision checks, consequences and asset names. This keeps the model response short and limits its authority. The application parses data only. It permits one new plan after validation failure. An explicit unsupported response or provider failure ends the request immediately.
-
-Store the entire version 1 snapshot and its prompt in a separate SQLite table. A seed alone cannot reproduce a model's interpretation. A read revalidates the stored world without calling Groq or rebuilding it. Future schema or registry changes must preserve the version 1 reader or migrate saved data. The simulation has no access to research memory in this milestone.
-
-A shared newline-delimited JSON reader handles both Research and Sandbox. The UI reports the latest real stage. The backend commits the scenario before emitting success.
-
-## Phase 3.0 · Empty Sandbox workspace
-
-The Sandbox tab renders an empty accessible section inside AIG's shared navigation and visual theme. The previous implementation remains available at [a5d5152](https://github.com/Ahsan-Tq/AIG/tree/a5d5152). Its dedicated renderer, assets, simulation, endpoints and storage methods have been retired together.
-
-The removal requires no database migration. Existing installations retain their experimental tables. A private SQLite backup preserves the final experiment. New installations create only the research and knowledge schema. Backups stay outside version control.
-
-Future work starts with a validated scenario generated from a prompt. The [roadmap](ROADMAP.md) describes how environment construction, perception, decisions, telemetry, learning and visual evaluation will build on it.
+The Sandbox tab is empty. The discontinued implementation is archived at local tag `sandbox-final-before-reset`.
 
 ## Graph identity and consolidation
 

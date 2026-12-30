@@ -8,7 +8,7 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 
 ## Sandbox
 
-Choose a destination in Sandbox and select **Sail to dock**, or click open water. Disembark to walk the illustrated paths. Home Island includes an explorable villa with two floors. The previous implementation is archived in the local Git tag `sandbox-before-complete-reset`.
+The Sandbox tab is empty.
 
 ## How a question is answered
 
@@ -115,7 +115,6 @@ Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpo
 
 Use Node 24 for the frontend tests below. For optional local diagnostics, build the frontend and run `node frontend/check-rendering.mjs`. Open [the fallback check](http://127.0.0.1:8010/no-webgl.html) and select Knowledge. Expect the 2D map. Open [the timing check](http://127.0.0.1:8010/frame-check.html), select Knowledge and click a domain. The footer measures intervals between render submissions during movement. Rebuild to remove the diagnostic pages before distributing the app.
 
-For the scenario repair update, **259 backend tests and 32 frontend tests passed, 0 failed**. The production build succeeded with a size warning for the lazy Phaser chunk. One Starlette TestClient deprecation warning remains. The local MiniLM model matched 10 of 10 development labels across three synthetic entries. External search and generation used mocks. These checks measure retrieval and routing on a small fixture set.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
