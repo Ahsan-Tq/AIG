@@ -8,7 +8,7 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 
 ## Sandbox
 
-The Sandbox tab opens an empty workspace. The previous implementation is archived in the local Git tag `sandbox-before-complete-reset`.
+Choose a destination in Sandbox and select **Sail to dock**, or click open water. Disembark to walk the illustrated paths. Home Island includes an explorable villa with two floors. The previous implementation is archived in the local Git tag `sandbox-before-complete-reset`.
 
 ## How a question is answered
 
