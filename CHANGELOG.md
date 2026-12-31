@@ -1,5 +1,9 @@
 # AIG changelog
 
+## Phase 5.0 cleanup
+
+Retired the physical simulation and retained experimental evidence.
+
 ## Observation Chamber
 
 Added an observer-controlled chamber with 50 local objects, autonomous structured decisions and source-tagged memories linked to the knowledge graph.

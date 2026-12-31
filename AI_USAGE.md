@@ -1,8 +1,8 @@
 # AI assistance and evaluation
 
-## Observation Chamber
+## Phase 5.0 cleanup
 
-Codex implemented the local simulation, SVG miniatures, decision adapter, storage, dashboard and fixture tests. Runtime speech and decisions use the configured chat model. Fixed semantic vectors and a fixture model were used for repeatable browser tests. No live provider decision or external research request was used for verification.
+Codex separated reusable conversation and memory helpers from the retired simulation.
 
 ## Graph synchronization verification
 

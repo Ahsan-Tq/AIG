@@ -52,8 +52,12 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
     app = FastAPI(title="AIG")
     search, model, missing = providers or configured_providers(config)
 
-    from .chamber import install
-    install(app, store, memory, model, missing, search)
+    store.chamber_schema()
+    @app.get("/api/chamber/memory/{memory_id}")
+    def experience(memory_id:int):
+        rows=store.chamber_evidence(memory_id=memory_id)
+        if not rows:raise HTTPException(404,"Unknown chamber memory.")
+        return rows[0]
 
     @app.get("/api/health")
     def health():
