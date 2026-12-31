@@ -1,3 +1,4 @@
+.sb-tools {display:flex;gap:16px;margin-top:6px;font-size:12px}.sb-tools button:disabled{opacity:.45}.sb-response p{max-height:7em;overflow:auto;white-space:pre-wrap}.sb-preview details{max-height:155px;overflow:auto}.sb-activity ol a{text-decoration:underline}
 main:has(.sandbox) { width:min(92%,1240px); padding-bottom:0; }
 .sandbox { padding:clamp(14px,3vh,34px) 0 12px; font-size:13px; }
 .sb-head,.sb-controls,.sb-send,.sb-scenario { display:flex; align-items:center; gap:10px; }

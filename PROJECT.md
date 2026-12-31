@@ -23,7 +23,7 @@ AIG extracts explicit subject–predicate–object claims from cited evidence. S
 
 ## Sandbox boundary
 
-The Sandbox displays a local experiment log and motion previews for conversation and scenario sessions. Historical experimental evidence remains accessible through Knowledge.
+Sandbox decisions use conversation history, retrieved evidence and scenario state. The engine validates proposed actions, tracks steps and consumes declared single-use resources. The model supplies fictional consequences. Historical experimental evidence remains accessible through Knowledge.
 
 ## Demonstration target
 

@@ -454,13 +454,13 @@ class Store:
                 source TEXT NOT NULL, observed TEXT NOT NULL, relationship INTEGER REFERENCES relationships(id),
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(topic,action,finding,source))""")
 
-    def chamber_save(self, experiment, instance, topic, action, finding, source, observation):
+    def chamber_save(self, experiment, instance, topic, action, finding, source, observation, *, origin="Observation Chamber"):
         with closing(self.connect()) as db, db:
             row=db.execute("""INSERT INTO chamber_memory(experiment,instance,topic,action,finding,source,observed)
                 VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id""",
                 (experiment,instance,topic,action,finding,source,json.dumps(observation))).fetchone()
             if not row:return None
-            subject=self._node(db,"Observation Chamber")
+            subject=self._node(db,origin)
             obj=self._node(db,topic)
             edge=self._edge(db,subject,"records user testimony about" if source=="USER_TAUGHT" else "records simulated observations of",obj,False)
             self._organize(db,edge)

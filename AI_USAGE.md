@@ -1,5 +1,9 @@
 # AI assistance and evaluation
 
+## Phase 5.2
+
+Codex connected the existing Groq adapter, research pipeline, graph, semantic retrieval and provenance-aware SQLite storage to the Sandbox. A model interprets scenarios and narrates fictional consequences. Local rules enforce available actions, resource consumption and step limits. Tests use fixture providers.
+
 ## Phase 5.1
 
 Codex implemented the Sandbox interface and local particle motion previews.

@@ -52,6 +52,8 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
     app = FastAPI(title="AIG")
     search, model, missing = providers or configured_providers(config)
 
+    from .experiments import install
+    install(app, store, memory, model, search, missing)
     store.chamber_schema()
     @app.get("/api/chamber/memory/{memory_id}")
     def experience(memory_id:int):
