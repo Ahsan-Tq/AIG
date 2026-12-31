@@ -31,6 +31,15 @@ def short(data, key, limit=400):
 def install(app, store, memory, model, search, missing):
     sessions={}
 
+    def terminate_all():
+        for s in sessions.values():
+            s["epoch"] += 1
+            if s.get("task"):
+                s["task"].cancel()
+        sessions.clear()
+
+    app.state.terminate_experiments = terminate_all
+
     def session(key):
         if key not in sessions:raise HTTPException(404,"Experiment expired. Start another experiment.")
         s=sessions[key]

@@ -286,6 +286,15 @@ class KnowledgeGraph:
             self.network.add_node(row["id"], name=row["name"], kind=row["kind"])
         return pending
 
+    def reset(self):
+        with self.lock, self._vector_lock:
+            backup = self.store.reset()
+            self.network.clear()
+            self.groups.clear()
+            self._vectors.clear()
+            self.last = 0
+            return backup
+
     def overview(self):
         with self.lock:
             pending = self._sync()

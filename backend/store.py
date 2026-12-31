@@ -1,7 +1,9 @@
 import json
 import sqlite3
 import unicodedata
-from contextlib import closing
+from contextlib import closing, contextmanager
+from contextvars import ContextVar
+from threading import Lock
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -29,6 +31,9 @@ class Source:
 
 class Store:
     def __init__(self, path: Path):
+        self.generation = 0
+        self.request_generation = ContextVar("memory_generation", default=None)
+        self.writer = Lock()
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as db:
@@ -188,11 +193,11 @@ class Store:
                 WHERE c.parent IS NOT NULL
             """).fetchall()
 
-    def _backup(self):
+    def _backup(self, reason="graph-upgrade"):
         folder = self.path.parent / "backups"
         folder.mkdir(exist_ok=True)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-        target = folder / f"{self.path.stem}-before-graph-upgrade-{stamp}.sqlite3"
+        target = folder / f"{self.path.stem}-before-{reason}-{stamp}.sqlite3"
         target.touch(exist_ok=False)
         # The caller holds a reserved writer lock. Read the pre-migration snapshot
         # through a separate connection before any schema changes.
@@ -201,6 +206,32 @@ class Store:
             if (dest.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
                     or dest.execute("PRAGMA foreign_key_check").fetchone()):
                 raise sqlite3.IntegrityError("Graph backup failed verification")
+
+        return target
+
+    @contextmanager
+    def write(self):
+        with self.writer, closing(self.connect()) as db, db:
+            generation = self.request_generation.get()
+            if generation is not None and generation != self.generation:
+                raise sqlite3.OperationalError("Memory reset cancelled this write.")
+            yield db
+
+    def reset(self):
+        with self.writer, closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            backup = self._backup("memory-reset")
+            for table in ("chamber_memory", "relationship_evidence", "topic_evidence",
+                          "topic_scans", "graph_reviews", "local_graph_reviews", "belongs_to",
+                          "relationships", "concept_aliases", "concepts", "source_lineage",
+                          "memory_vectors", "sources", "entries"):
+                db.execute("DELETE FROM " + table)
+            db.execute("DELETE FROM categories WHERE parent IS NOT NULL")
+            if db.execute("PRAGMA foreign_key_check").fetchone():
+                raise sqlite3.IntegrityError("Invalid reset")
+            db.commit()
+            self.generation += 1
+            return backup.name
 
     @staticmethod
     def _node(db, alias):
@@ -254,7 +285,7 @@ class Store:
         return db
 
     def save(self, question: str, answer: str, sources: dict[int, Source], vectors=None) -> dict:
-        with closing(self.connect()) as db, db:
+        with self.write() as db:
             entry_id = db.execute(
                 "INSERT INTO entries (question, answer) VALUES (?, ?)", (question, answer)
             ).lastrowid
@@ -284,7 +315,7 @@ class Store:
             """, (model,)).fetchall()
 
     def add_vectors(self, rows):
-        with closing(self.connect()) as db, db:
+        with self.write() as db:
             db.executemany("INSERT OR IGNORE INTO memory_vectors VALUES (?, ?, ?, ?)", rows)
 
     def vectors(self, model):
@@ -370,7 +401,7 @@ class Store:
 
     def save_relationships(self, reviewed, claims, *, local=False, mentions=()):
         """Append verified claims, original evidence and review markers atomically."""
-        with closing(self.connect()) as db, db:
+        with self.write() as db:
             for claim in claims:
                 original = db.execute(
                     "SELECT excerpt FROM sources WHERE entry_id=? AND number=?", claim.reference
@@ -447,7 +478,7 @@ class Store:
                 (memory_id,concept,concept))]
 
     def chamber_schema(self):
-        with closing(self.connect()) as db, db:
+        with self.write() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS chamber_memory(
                 id INTEGER PRIMARY KEY, experiment TEXT NOT NULL, instance TEXT,
                 topic TEXT NOT NULL, action TEXT NOT NULL, finding TEXT NOT NULL,
@@ -455,7 +486,7 @@ class Store:
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(topic,action,finding,source))""")
 
     def chamber_save(self, experiment, instance, topic, action, finding, source, observation, *, origin="Observation Chamber"):
-        with closing(self.connect()) as db, db:
+        with self.write() as db:
             row=db.execute("""INSERT INTO chamber_memory(experiment,instance,topic,action,finding,source,observed)
                 VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id""",
                 (experiment,instance,topic,action,finding,source,json.dumps(observation))).fetchone()

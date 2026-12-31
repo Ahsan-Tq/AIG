@@ -21,6 +21,10 @@ from .store import Store
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class ResetConfirmation(BaseModel):
+    confirmation: Literal["RESET AIG MEMORY"]
+
+
 class Question(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     question: str = Field(min_length=1, max_length=400)
@@ -60,6 +64,24 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
         rows=store.chamber_evidence(memory_id=memory_id)
         if not rows:raise HTTPException(404,"Unknown chamber memory.")
         return rows[0]
+
+    @app.middleware("http")
+    async def bind_generation(request, call_next):
+        # Streaming responses and worker threads inherit the request context.
+        token = store.request_generation.set(store.generation)
+        try:
+            return await call_next(request)
+        finally:
+            store.request_generation.reset(token)
+
+    @app.post("/api/memory/reset")
+    async def reset_memory(body: ResetConfirmation):
+        try:
+            backup = graph.reset()
+        except (OSError, sqlite3.Error):
+            raise HTTPException(503, "Reset failed. Existing memory was retained.") from None
+        app.state.terminate_experiments()
+        return {"backup": backup}
 
     @app.get("/api/health")
     def health():

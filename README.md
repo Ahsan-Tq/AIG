@@ -10,6 +10,12 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 
 The Sandbox supports local conversation and scenario sessions with a Canvas portrait. Initiation and each turn use the configured chat provider and local memory. Scenario runs are limited to five actions, with up to three per continuation. Research is explicitly requested once per session. Historical experimental evidence remains accessible through Knowledge.
 
+## Reset AIG Memory
+
+Open Provider settings, expand Reset AIG Memory and type the exact confirmation phrase shown. The local server verifies a SQLite backup in the database directory's backups folder before clearing learned records. The reset ends all experiments, invalidates older writes and reloads open tabs. The eight taxonomy roots and provider configuration remain. This assumes one backend process.
+
+To recover, stop the server and point AIG_DB at a copy of the named backup in a fresh directory, then restart. Keep the original backup intact. Backups contain the prior research and experimental data.
+
 ## How a question is answered
 
 1. FastAPI checks for a normalized repeat in SQLite. A hit skips embedding and provider calls.

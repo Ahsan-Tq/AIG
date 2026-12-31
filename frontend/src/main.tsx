@@ -33,6 +33,27 @@ function App() {
   const [saved, setSaved] = useState<Entry>()
   const [loadError, setLoadError] = useState(false)
   const settings = useRef<HTMLDialogElement>(null)
+  const [confirm, setConfirm] = useState('')
+  const [resetting, setResetting] = useState(false)
+  const [resetNotice, setResetNotice] = useState('')
+  async function resetMemory() {
+    if (resetting || confirm !== 'RESET AIG MEMORY') return
+    setResetting(true)
+    try {
+      const response = await fetch('/api/memory/reset', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({confirmation: confirm})
+      })
+      if (!response.ok) throw Error()
+      const {backup} = await response.json()
+      sessionStorage.setItem('aig-reset-note', 'Memory reset. Backup saved in backups/' + backup)
+      localStorage.setItem('aig-reset', String(Date.now()))
+      location.reload()
+    } catch {
+      setResetNotice('Could not confirm reset. Check the server and saved entries.')
+      setResetting(false)
+    }
+  }
   const field = useRef<HTMLInputElement>(null)
   const submitted = useRef('')
   const selection = useRef(0)
@@ -53,9 +74,21 @@ function App() {
   }
   useEffect(() => {
     void refresh()
+    const notice = sessionStorage.getItem('aig-reset-note')
+    if (notice) {
+      setResetNotice(notice)
+      sessionStorage.removeItem('aig-reset-note')
+    }
+    function invalidate(event: StorageEvent) {
+      if (event.key === 'aig-reset') location.reload()
+    }
+    window.addEventListener('storage', invalidate)
     void rememberGraph()
     window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('storage', invalidate)
+    }
   }, [])
 
   async function submit(text: string, forceResearch = false) {
@@ -118,6 +151,7 @@ function App() {
       </div>
     </div></header>
     <main>
+      {resetNotice && <p className="notice" role="status">{resetNotice}</p>}
       {offline && page !== 'Sandbox' && <p className="notice warning" role="alert">Cannot reach the local API.
         <button className="underline ml-2" onClick={refresh}>Retry</button></p>}
       {page === 'Research' && <>
@@ -186,6 +220,19 @@ function App() {
       <p>Exact and equivalent answers are local. Related questions may send saved excerpts to the language model.</p>
       <p>Web search uses Tavily. Explanations use the chat completions endpoint configured on your server.</p>
       <button className="back" onClick={refresh}>Refresh status</button>
+      <details className="mt-5" onToggle={e => {if (!e.currentTarget.open) setConfirm('')}}>
+        <summary>Reset AIG Memory</summary>
+        <p className="my-3">This ends experiments and clears research, sources, embeddings, graph knowledge and experimental memories. A verified local backup is created first.</p>
+        <label>Type RESET AIG MEMORY to confirm
+          <input className="block w-full border border-neutral-500 p-2 my-2" value={confirm}
+            onChange={e => setConfirm(e.target.value)} disabled={resetting}/>
+        </label>
+        <button className="border border-neutral-500 p-2 disabled:opacity-40"
+          disabled={resetting || confirm !== 'RESET AIG MEMORY'} onClick={resetMemory}>
+          {resetting ? 'Resetting…' : 'Reset AIG Memory'}
+        </button>
+        {resetNotice && <p role="status">{resetNotice}</p>}
+      </details>
     </dialog>
   </>
 }
