@@ -1,5 +1,11 @@
 # AI assistance and evaluation
 
+## Submission preparation
+
+Codex revised the demonstration guide and AI concept explanations, then checked the source archive and ran regression tests. Provider tests use fixtures.
+
+Claude Code then reorganized the README, added the concept overview and missing API routes, corrected outdated scope notes, and built, scanned and tested the submission archive. Claude Code also added the bounded retry for short Groq rate limits, checked with a local stand-in server.
+
 ## Phase 5.3
 
 Codex implemented the confirmed reset and tested it with temporary SQLite files and fixture providers. The browser check verified the backup notice and zero counters.

@@ -1,5 +1,9 @@
 # AIG changelog
 
+## Automatic retry after short rate limits
+
+A short per-minute Groq limit used to suspend the experiment immediately. AIG now waits for the reported reset and retries within a fixed bound. Daily, long and unknown limits still stop.
+
 ## Phase 5.0 cleanup
 
 Retired the physical simulation and retained experimental evidence.
@@ -108,7 +112,7 @@ Milestones follow the Git history. Phase 2A is the persistent recall milestone p
 - Displayed similarity scores, source lineage and distinct labels for direct recall, synthesis, combined evidence and new research.
 - Added tests covering ranking, offline reuse, restarts, evidence gaps, provenance and the ten-question MiniLM evaluation.
 
-**Upgrade.** Install the Python dependencies and cache the pinned model once using the [setup guide](README.md#run-locally). The default candidate threshold is 0.55. Startup adds two tables and fills missing vectors. Existing entries and sources stay intact.
+**Upgrade.** Install the Python dependencies and cache the pinned model once using the [setup guide](README.md#installation-and-local-execution). The default candidate threshold is 0.55. Startup adds two tables and fills missing vectors. Existing entries and sources stay intact.
 
 ## Phase 2A — Persistent memory and recall
 

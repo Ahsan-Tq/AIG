@@ -17,7 +17,7 @@ class Limited(ResearchError):
         reason = "Daily Groq quota exhausted" if daily else (
             "Temporary model rate limit" if known else "Model usage limit")
         hint = f"Try again in {self.seconds}s." if known else "Check your free quota before retrying."
-        super().__init__(f"{reason} (HTTP 429). {hint} Saved environments remain available.")
+        super().__init__(f"{reason} (HTTP 429). {hint} Saved knowledge still works.")
 
 
 def duration(value):

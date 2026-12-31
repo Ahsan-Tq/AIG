@@ -1,5 +1,15 @@
 # AI concepts in AIG
 
+| Concept | Section |
+| --- | --- |
+| Intelligent agents | [Agents and PEAS](#intelligent-agents-and-peas--bounded-agent-implemented) |
+| Knowledge representation | [Answers and evidence](#knowledge-representation--implemented-for-answers-and-evidence) and [taxonomy](#hierarchical-representation-and-taxonomy-construction) |
+| Semantic networks | [Semantic networks and knowledge graphs](#semantic-networks-and-knowledge-graphs--implemented) |
+| Retrieval-augmented generation | [Retrieval-augmented generation](#retrieval-augmented-generation) |
+| Persistent memory | [Persistent memory](#persistent-memory--implemented) |
+| Decision-making and experiential learning | [Decision-making and experiential learning](#decision-making-and-experiential-learning) |
+| Simulated behavioural expression | [Simulated behavioural expression](#simulated-behavioural-expression) |
+
 ## One question, three decisions
 
 Suppose the only saved question is “What are black holes?”
@@ -161,7 +171,7 @@ Contradiction tracking preserves disputed claims for review. In [graph.py](backe
 
 ## Reproduce the checks
 
-Follow the [setup and verification instructions](README.md#verify). The named tests are in [test_api.py](backend/tests/test_api.py), [test_config.py](backend/tests/test_config.py), [test_semantic.py](backend/tests/test_semantic.py) [test_graph.py](backend/tests/test_graph.py) and [test_resolution.py](backend/tests/test_resolution.py). External providers are mocked. See [AI usage](AI_USAGE.md) for the verification boundaries.
+Follow the [setup and verification instructions](README.md#verify). The named tests are in [test_api.py](backend/tests/test_api.py), [test_config.py](backend/tests/test_config.py), [test_semantic.py](backend/tests/test_semantic.py), [test_graph.py](backend/tests/test_graph.py) and [test_resolution.py](backend/tests/test_resolution.py). External providers are mocked. See [AI usage](AI_USAGE.md) for the verification boundaries.
 
 ## Hierarchical representation and taxonomy construction
 
@@ -187,3 +197,17 @@ A mention identifies a concept in a source. A triple makes a specific assertion 
 [Store.save_relationships](backend/store.py) checks the original citation and appends unique references. [KnowledgeGraph](backend/graph.py) includes standalone topics when refreshing NetworkX. The [viewer](frontend/src/Graph.tsx) follows taxonomy children and shows source mentions separately from assertions. Traversal supplies navigation only.
 
 All seven [synchronization tests](backend/tests/test_sync.py) passed. They cover historical misses, repeated research, restart, lineage, distinct names, unsupported topics and rejected claims. The English patterns can miss paraphrases and ambiguous subjects. A name match cannot establish source reliability or resolve every homonym.
+
+## Retrieval-augmented generation
+
+Retrieval augments a model prompt with selected evidence. In [research.py](backend/research.py), local recall precedes semantic ranking. A related question can be answered from saved excerpts or supplemented by Tavily. The generated answer must cite supplied source numbers. Exact recall bypasses generation. The [API tests](backend/tests/test_api.py) exercise citation rejection and reuse. Source selection and factual accuracy remain separate questions.
+
+## Decision-making and experiential learning
+
+An agent chooses an action given its observations and constraints. [experiments.py](backend/experiments.py) supplies the current scenario, recent turns and evidence from [chamber.py](backend/chamber.py). A model proposes an action. The backend checks membership in the action list, enforces a five-step budget and blocks reuse of consumed resources. Narrative consequences are model output.
+
+Experiential learning here means retaining a finding for later retrieval. [store.py](backend/store.py) commits a deduplicated experimental record and a scoped graph relation together. Observer testimony carries a separate source type. [Experiment tests](backend/tests/test_experiments.py) cover retrieval, blocked actions, persistence and duplicate suppression. These records do not change model weights or independently verify a fictional event.
+
+## Simulated behavioural expression
+
+A model can label its own response with an expressive state. [Sandbox.tsx](frontend/src/Sandbox.tsx) displays this label and selects a motion pattern in [Formation.tsx](frontend/src/Formation.tsx). The particle animation is a visual interpretation of the output. It provides no evidence of consciousness or an internal emotional state. The experiment fixtures exercise the response format, while visual checks cover the rendered interface.
