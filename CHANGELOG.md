@@ -1,5 +1,9 @@
 # AIG changelog
 
+## Observation Chamber
+
+Added an observer-controlled chamber with 50 local objects, autonomous structured decisions and source-tagged memories linked to the knowledge graph.
+
 ## Final Sandbox reset
 
 Retired the archipelago, navigation mechanics and artwork. The shared Sandbox tab opens an empty workspace. Recovery tag: `sandbox-final-before-reset`.

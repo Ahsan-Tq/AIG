@@ -14,6 +14,8 @@ The original seven-day project plan is organized here by milestone. A completed 
 | Hierarchical memory | Eight roots, incremental classification, local category ranking and expandable branches | 15 taxonomy cases plus browser checks of focus, evidence and reset |
 | Monochrome workspace and spatial memory | Interactive research portrait, 3D branch navigation and accessible 2D fallback | Five layout tests, live browser inspection, simulated WebGL outage and RTX 3060 camera timing |
 | Graph synchronization and navigation | Cited topic mentions, automatic local reconciliation, recovery controls and reversible camera navigation | Seven synchronization cases, four camera and breadcrumb tests, two-tab browser check and SQLite comparison after migration |
+| Observation Chamber | Fixed-perspective room, 50 objects, validated decisions, observer messaging and persistent experiment evidence | [Fixture tests, browser checks and limitations](SANDBOX_IMPLEMENTATION.md) |
+
 ## Planned
 
 | Milestone | Proposed work | Acceptance check |

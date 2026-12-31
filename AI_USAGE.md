@@ -1,5 +1,9 @@
 # AI assistance and evaluation
 
+## Observation Chamber
+
+Codex implemented the local simulation, SVG miniatures, decision adapter, storage, dashboard and fixture tests. Runtime speech and decisions use the configured chat model. Fixed semantic vectors and a fixture model were used for repeatable browser tests. No live provider decision or external research request was used for verification.
+
 ## Graph synchronization verification
 
 Codex traced a missing concept through saved citations, local extraction markers, the graph API and the viewer. It rehearsed reconciliation on a database copy and compared the upgraded database against its SQLite backup. All prior rows were retained. The local browser showed 12 linked entries, 15 concepts and seven relationships after restart. The inspector exposed the original citation in the Fashion Brands branch.

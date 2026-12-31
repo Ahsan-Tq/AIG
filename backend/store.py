@@ -431,3 +431,50 @@ class Store:
                 JOIN relationships r ON r.id=relationship_id
                 WHERE r.subject=? OR r.object=? ORDER BY relationship_id, e.entry_id, e.number
             """, (concept, concept))]
+
+    def chamber_concepts(self, query):
+        with closing(self.connect()) as db:
+            return [dict(r) for r in db.execute("""
+                SELECT DISTINCT c.id,c.name FROM concepts c JOIN concept_aliases a ON c.id=a.concept_id
+                WHERE instr(' '||lower(?)||' ', ' '||lower(a.alias)||' ')>0
+                ORDER BY length(c.name) DESC LIMIT 3""",(query,))]
+
+    def chamber_evidence(self, concept=None, memory_id=None):
+        with closing(self.connect()) as db:
+            return [dict(r) for r in db.execute("""SELECT m.* FROM chamber_memory m
+                JOIN relationships r ON r.id=m.relationship WHERE
+                (m.id=? OR (r.subject=? OR r.object=?)) ORDER BY m.id DESC LIMIT 30""",
+                (memory_id,concept,concept))]
+
+    def chamber_schema(self):
+        with closing(self.connect()) as db, db:
+            db.execute("""CREATE TABLE IF NOT EXISTS chamber_memory(
+                id INTEGER PRIMARY KEY, experiment TEXT NOT NULL, instance TEXT,
+                topic TEXT NOT NULL, action TEXT NOT NULL, finding TEXT NOT NULL,
+                source TEXT NOT NULL, observed TEXT NOT NULL, relationship INTEGER REFERENCES relationships(id),
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(topic,action,finding,source))""")
+
+    def chamber_save(self, experiment, instance, topic, action, finding, source, observation):
+        with closing(self.connect()) as db, db:
+            row=db.execute("""INSERT INTO chamber_memory(experiment,instance,topic,action,finding,source,observed)
+                VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id""",
+                (experiment,instance,topic,action,finding,source,json.dumps(observation))).fetchone()
+            if not row:return None
+            subject=self._node(db,"Observation Chamber")
+            obj=self._node(db,topic)
+            edge=self._edge(db,subject,"records user testimony about" if source=="USER_TAUGHT" else "records simulated observations of",obj,False)
+            self._organize(db,edge)
+            db.execute("UPDATE chamber_memory SET relationship=? WHERE id=?",(edge,row[0]))
+            return row[0]
+
+    def chamber_recall(self, query, limit=5):
+        import re
+        terms=list(dict.fromkeys(re.findall(r"[\w]+",query.lower())))[:36]
+        if not terms:return []
+        with closing(self.connect()) as db:
+            # Prefer exact topic matches over words occurring only in an observation.
+            scores=["(2*(instr(lower(topic),?)>0)+(instr(lower(finding),?)>0))" for _ in terms]
+            rows=db.execute("SELECT id,topic,action,finding,source,relationship,created_at,("+
+                "+".join(scores)+") AS score FROM chamber_memory WHERE score>0 ORDER BY score DESC,id DESC LIMIT ?",
+                [v for t in terms for v in (t,t)]+[limit])
+            return [dict(r) for r in rows]

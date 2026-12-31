@@ -23,7 +23,7 @@ AIG extracts explicit subject–predicate–object claims from cited evidence. S
 
 ## Sandbox boundary
 
-The Sandbox tab is empty following the architectural reset.
+The Observation Chamber couples local physics and structured perception to model-selected actions. The observer can introduce objects, suspend decisions and inspect the resulting evidence. Experimental findings and observer testimony are stored separately from research answers. See [implementation and limitations](SANDBOX_IMPLEMENTATION.md).
 
 ## Demonstration target
 

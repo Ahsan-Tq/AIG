@@ -8,7 +8,7 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 
 ## Sandbox
 
-The Sandbox tab is empty.
+Open **Sandbox** to run the [Observation Chamber](SANDBOX_IMPLEMENTATION.md). Introduce an object and select **Initiate Experiment**. Decisions use the configured chat model; inspection outcomes and observer testimony have distinct sources in SQLite.
 
 ## How a question is answered
 

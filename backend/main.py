@@ -52,6 +52,9 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
     app = FastAPI(title="AIG")
     search, model, missing = providers or configured_providers(config)
 
+    from .chamber import install
+    install(app, store, memory, model, missing, search)
+
     @app.get("/api/health")
     def health():
         return {"status": "online", "missing": missing}
@@ -104,6 +107,7 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
         result = graph.neighborhood(concept_id, depth, direction)
         if result is None:
             raise HTTPException(404, "Concept not found.")
+        result["experiences"] = store.chamber_evidence(concept=concept_id)
         return result
 
     @app.get("/api/graph/concepts/{concept_id}/similar")

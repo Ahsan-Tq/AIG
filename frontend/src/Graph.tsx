@@ -22,6 +22,7 @@ export async function rememberGraph() {
 
 type SyncRow = { id:number; question:string; concept:number|null; status:string }
 type Neighborhood = {
+  experiences?: {relationship:number;id:number;source:string;finding:string}[]
   mentions: { entry_id:number; number:number; quote:string; title:string; url:string; excerpt:string }[]
   aliases: string[]
   neighbors: { id: number; name: string; hops: number }[]
@@ -194,6 +195,7 @@ function Inspector({ data, selected, select, focused, open, close }: Selection &
     {error && <p role="alert">Could not load the evidence.</p>}
     {direct.map(edge => {
       const evidence = info?.evidence.filter(s => s.relationship_id === edge.id)
+      const experiences=info?.experiences?.filter(row=>row.relationship===edge.id)||[]
       const term = (id: number) => id === selected ? <strong>{names.get(id)}</strong>
         : <button className="related" onClick={() => select(id)}>{names.get(id)}</button>
       return <div key={edge.id} className="relation">
@@ -201,7 +203,8 @@ function Inspector({ data, selected, select, focused, open, close }: Selection &
         {term(edge.subject)} <span className={'verb' + (edge.negated ? ' conflict' : '')}>
           {edge.negated ? 'NOT ' : ''}{edge.predicate} →</span> {term(edge.object)}
         {evidence && <details open={edge.id === focused || undefined}>
-          <summary>Evidence ({evidence.length})</summary>
+          <summary>Evidence ({evidence.length+experiences.length})</summary>
+          {experiences.map(e=><p key={e.id}>{e.source} · <a href={'/api/chamber/memory/'+e.id} target="_blank" rel="noreferrer">{e.finding}</a></p>)}
           {evidence.map((s,i) => <div className="graph-source" key={i}>
             <blockquote>“{s.quote}”</blockquote>
             <a href={s.url} target="_blank" rel="noopener noreferrer">{s.title} <ArrowUpRight size={13}/></a>

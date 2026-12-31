@@ -2,7 +2,7 @@
 
 ## Sandbox reset
 
-The Sandbox tab is empty. The discontinued implementation is archived at local tag `sandbox-final-before-reset`.
+The previous worlds remain archived at local tag `sandbox-final-before-reset`. The Observation Chamber uses a fixed-step local engine and a separate structured observation envelope. Only the engine applies a validated model action. Session revisions discard late results after suspension. Scoped graph edges and source-tagged experimental records keep simulated findings distinguishable from cited research. The browser polls a single-process local backend so an unattended closed page does not continue spending model quota.
 
 ## Graph identity and consolidation
 
