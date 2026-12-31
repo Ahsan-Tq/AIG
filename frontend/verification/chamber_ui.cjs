@@ -6,7 +6,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright-core')
  page.on('pageerror',e=>errors.push(e.message))
  await page.goto('http://127.0.0.1:8021');const btn=n=>page.getByRole('button',{name:n,exact:true})
  await btn('Sandbox').click()
- const list=page.locator('.ch-list button')
+ const list=page.locator('.ch-list button[aria-pressed]')
  await list.nth(49).waitFor()
  const names=(await list.allTextContents()).map(n=>n.trim())
  for(const n of names){

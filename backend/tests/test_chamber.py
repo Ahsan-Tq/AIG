@@ -155,3 +155,41 @@ def test_duplicate_experience_keeps_original(tmp_path):
     mid=store.chamber_save(*args)
     assert store.chamber_save("two",*args[1:]) is None
     assert store.chamber_evidence(memory_id=mid)[0]["experiment"]=="one"
+
+@pytest.mark.parametrize("reply",[
+    {"action":"speak","speech":"Hello","query":None,"target":None,"memories":[]},
+    {"speech":"Hello"},
+    {"speech":"Hello","action":"unavailable","position":"nowhere"},
+])
+def test_conversation_is_independent(reply):
+    from backend.chamber import parse_reply
+    decision,_=parse_reply(json.dumps(reply))
+    assert decision.action=="speak" and decision.speech=="Hello"
+
+def test_open_read_and_close_book():
+    room=Chamber()
+    obj=room.spawn("Book")
+    obj.update(x=.63,y=.57)
+    def act(action):return room.act(Decision(action=action,target=obj["id"]),room.sense())
+    with pytest.raises(ValueError,match="Open"):act("read")
+    act("open")
+    assert "Field observations" in act("read")
+    act("close")
+    assert obj["state"]=="closed"
+
+def test_distant_inspection_finishes_after_approach(tmp_path,monkeypatch):
+    from backend import world
+    ticks=[100.]
+    monkeypatch.setattr(world.time,"monotonic",lambda:ticks[0])
+    monkeypatch.setattr(world.random,"uniform",lambda a,b:.87)
+    client=TestClient(create_app(tmp_path/"test.db",(None,Model(),[])))
+    key="/api/chamber/"+client.post("/api/chamber").json()["id"]
+    for op,value in [("spawn","Chair"),("initiate","")]:
+        client.post(key+"/command",json=dict(op=op,value=value)).raise_for_status()
+    client.post(key+"/decision").raise_for_status()
+    assert client.get("/api/graph").json()["edges"]==[]
+    for _ in range(80):
+        ticks[0]+=.15
+        frame=client.get(key).json()
+        if any(e["category"]=="NEW MEMORY" for e in frame["events"]):break
+    assert client.get("/api/chamber/memory/1").json()["topic"]=="Chair"

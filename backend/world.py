@@ -23,6 +23,7 @@ class Chamber:
         self.seq=self.epoch=self.serial=0
         self.clock=self.carry=0.
         self.last=self.touched=time.monotonic()
+        self.pending=None
         self.target=None
         self.known=set()
         self.visible=set()
@@ -71,6 +72,16 @@ class Chamber:
         a=self.agent
         if self.target:
             dx,dy=self.target[0]-a["x"],self.target[1]-a["y"]
+            # Steer around footprints between the agent and its destination.
+            length=max(.001,math.hypot(dx,dy))
+            for obstacle in self.objects.values():
+                ox,oy=obstacle["x"]-a["x"],obstacle["y"]-a["y"]
+                ahead=(dx*ox+dy*oy)/length
+                side=(dx*oy-dy*ox)/length
+                if .01<ahead<min(.16,length-.06) and abs(side)<obstacle["radius"]+.035:
+                    turn=.32 if side>=0 else -.32
+                    dx,dy=dx+turn*dy/length,dy-turn*dx/length
+                    break
             a["vx"]+=dx*.08
             a["vy"]+=dy*.08
             if math.hypot(dx,dy)<.018:self.target=None
@@ -102,6 +113,7 @@ class Chamber:
             for axis in ("x","y"):
                 v="v"+axis
                 b[axis]=max(.05,min(.95,b[axis]+DT*b[v]))
+                if abs(b[v])<.0005:b[v]=0.
                 b[v]*=.91 if b["name"]!="Ball" else .974
         for i,b in enumerate(bodies):
             for c in bodies[i+1:]:
@@ -132,7 +144,7 @@ class Chamber:
             spec=CATALOG[obj["name"]]
             seen.append(dict(id=obj["id"],x=round(obj["x"],3),y=round(obj["y"],3),appearance=spec["appearance"],
                              effect=self.effect(obj),identified=obj["name"] if obj["id"] in self.known else None,state=obj["state"],
-                             actions=sorted({"inspect","approach","retreat",spec["action"],*({"close"} if spec["action"]=="open" else set())})))
+                             actions=sorted({"inspect","approach","retreat",spec["action"],*({"open","close"} if obj["name"]=="Book" else set()),*({"close"} if spec["action"]=="open" else set())})))
         ids={b["id"] for b in seen}
         for b in seen:
             if b["id"] not in self.visible:
@@ -160,7 +172,7 @@ class Chamber:
         obj=self.objects[target]
         self.look=obj["x"]
         if action in {"approach","retreat"}:
-            factor=.78 if action=="approach" else -.6
+            factor=.93 if action=="approach" else -.6
             self.target=[max(.05,min(.95,self.agent[k]+factor*(obj[k]-self.agent[k]))) for k in ("x","y")]
             return "Started moving "+("closer." if factor>0 else "away.")
         if distance(obj,self.agent)>.26:raise ValueError("Target out of reach. Approach it first.")
@@ -168,6 +180,7 @@ class Chamber:
         if action=="inspect":
             self.known.add(target)
             return f"Inspected {n}: {CATALOG[n]['appearance']}; {obj['state']}." + (" "+self.effect(obj) if self.effect(obj) else "")
+        if action=="read" and n=="Book" and obj["state"]!="open":raise ValueError("Open the book before reading.")
         if action=="read":return {"Book":"Printed heading: Field observations.","Newspaper":"Printed heading: Local edition.","Folded world map":"Printed labels identify continents and oceans."}[n]
         if action=="push":
             if n=="Pendulum":obj["state"]="oscillating";obj["pushed"]=self.clock
