@@ -1,0 +1,36 @@
+main:has(.sandbox) { width:min(92%,1240px); padding-bottom:0; }
+.sandbox { padding:clamp(14px,3vh,34px) 0 12px; font-size:13px; }
+.sb-head,.sb-controls,.sb-send,.sb-scenario { display:flex; align-items:center; gap:10px; }
+.sb-head { justify-content:space-between; flex-wrap:wrap; }
+.sb-head h1 { font-size:21px; letter-spacing:-.045em; }
+.sb-controls button,.sandbox dialog .row:last-child button { padding:8px 12px; border:1px solid var(--line); border-radius:3px; }
+.sb-controls button:first-child,.sb-send { background:var(--paper); color:var(--ink); }
+.sandbox button:disabled { opacity:.45; }
+.sb-stage { display:grid; grid-template-columns:minmax(0,1fr) minmax(270px,30%); height:clamp(340px,calc(100svh - 254px),730px); margin:16px 0; border-block:1px solid var(--line); }
+.sb-portrait,.sb-activity { display:flex; flex-direction:column; min-height:0; }
+.sb-portrait { align-items:center; justify-content:center; }
+.sb-visual { flex:1; min-height:0; display:grid; place-items:center; width:100%; container-type:size; }
+.sb-visual canvas { width:min(100cqh,100cqw); aspect-ratio:1; }
+.sb-response { text-align:center; padding:0 12px 24px; color:#acacaa; }
+.sb-label { text-transform:uppercase; letter-spacing:.1em; font-size:11px; color:#c8c8c5; }
+.sb-response p { margin-top:6px; }
+.sb-activity { border-left:1px solid var(--line); padding:22px 0 18px 24px; }
+.sb-activity h2 { font-size:14px; }
+.sb-activity ol { flex:1; overflow:auto; margin:18px 0; color:#aaa; overflow-wrap:anywhere; }
+.sb-activity li { padding:10px 0; border-bottom:1px solid #303032; }
+.sb-activity li p { margin-top:4px; color:var(--paper); }
+.sb-preview { color:#aaa; font-size:12px; }
+.sb-preview select { display:block; margin:6px 0 10px; border:1px solid var(--line); padding:6px; width:100%; background:var(--surface); }
+.sandbox form { width:100%; margin:0; padding:7px 8px 7px 16px; }
+.sandbox input { font-size:14px; }
+.sb-send { padding:9px 14px; border-radius:3px; }
+.sb-scenario { padding:10px 0; color:#bbb; }
+.sandbox textarea { display:block; width:100%; height:125px; padding:12px; margin:18px 0; border:1px solid var(--line); background:var(--ink); }
+@media(max-width:780px) {
+  .sandbox { display:flex; flex-direction:column; } .sb-stage { display:contents; } .sb-activity { order:1; }
+  .sb-portrait { height:360px; }
+  .sb-activity { height:280px; border:0; border-top:1px solid var(--line); padding-left:0; }
+  .sb-controls { font-size:11px; gap:6px; }
+  .sb-controls button { padding:8px; }
+  .sandbox form { padding-left:8px; }
+}

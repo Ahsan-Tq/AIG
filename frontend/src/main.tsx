@@ -11,6 +11,7 @@ import { Counter, Feed, Response } from './Panels'
 import { KnowledgeGraph, rememberGraph } from './Graph'
 import { Orb } from './Orb'
 import './style.css'
+import { Sandbox } from './Sandbox'
 
 const pages = { Research: Telescope, Knowledge: Database, Sandbox: Box }
 type Page = keyof typeof pages
@@ -171,7 +172,7 @@ function App() {
           </button>)}
         </>}
       </section>}
-      {page === 'Sandbox' && <section aria-label="Sandbox" />}
+      {page === 'Sandbox' && <Sandbox />}
     </main>
     <dialog ref={settings} className="panel" aria-label="Provider settings">
       <div className="row"><h2>Provider settings</h2>

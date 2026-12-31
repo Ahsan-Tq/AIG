@@ -23,7 +23,7 @@ AIG extracts explicit subject–predicate–object claims from cited evidence. S
 
 ## Sandbox boundary
 
-The Sandbox tab is empty. Historical experimental evidence remains accessible through Knowledge.
+The Sandbox displays a local experiment log and motion previews for conversation and scenario sessions. Historical experimental evidence remains accessible through Knowledge.
 
 ## Demonstration target
 

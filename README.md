@@ -8,7 +8,7 @@ AIG is a university AI Theory project that answers questions from a growing SQLi
 
 ## Sandbox
 
-The Sandbox tab is empty. Historical experimental evidence remains accessible through Knowledge.
+The Sandbox supports local conversation and scenario sessions with a Canvas portrait. Model replies and cognitive events await integration. Historical experimental evidence remains accessible through Knowledge.
 
 ## How a question is answered
 

@@ -1,5 +1,9 @@
 # AI assistance and evaluation
 
+## Phase 5.1
+
+Codex implemented the Sandbox interface and local particle motion previews.
+
 ## Phase 5.0 cleanup
 
 Codex separated reusable conversation and memory helpers from the retired simulation.
