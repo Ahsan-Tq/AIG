@@ -5,6 +5,7 @@ import './graph.css'
 import { Branches, type Branch } from './Branches'
 
 import { pathTo, type Visit } from './navigation'
+import { EvidenceLink } from './Evidence'
 import { layout, type GraphData, type Point } from './graphLayout'
 
 const Space = lazy(() => import('./Space').catch(() => ({default: FailedSpace})))
@@ -53,17 +54,21 @@ function NetworkMap({ data, selected, select, focused, diagram, reset }: Selecti
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<Point | null>(null)
   const moved = useRef(false)
-  function zoom(factor: number) {
+  const [dragging, setDragging] = useState(false)
+  function zoom(factor: number, at: Point = { x: 0, y: 0 }) {
     setView(v => {
       const scale = Math.max(0.45, Math.min(12, v.scale * factor))
-      return { scale, x: v.x * scale / v.scale, y: v.y * scale / v.scale }
+      const ratio = scale / v.scale
+      return { scale, x: at.x - (at.x - v.x) * ratio, y: at.y - (at.y - v.y) * ratio }
     })
   }
   useEffect(() => {
     const target = svg.current!
     function wheel(event: WheelEvent) {
       event.preventDefault()
-      zoom(Math.exp(-event.deltaY * 0.0015))
+      const matrix = target.getScreenCTM()
+      const at = matrix ? new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()) : undefined
+      zoom(Math.exp(-event.deltaY * 0.0015), at)
     }
     target.addEventListener('wheel', wheel, { passive: false })
     return () => target.removeEventListener('wheel', wheel)
@@ -91,21 +96,23 @@ function NetworkMap({ data, selected, select, focused, diagram, reset }: Selecti
         const dx = e.clientX - drag.current.x, dy = e.clientY - drag.current.y
         if (!moved.current && Math.hypot(dx, dy) < 4) return
         moved.current = true
+        setDragging(true)
         e.currentTarget.setPointerCapture(e.pointerId)
         const ratio = e.currentTarget.getScreenCTM()?.a || 1
         setView(v => ({ ...v, x: v.x + dx / ratio, y: v.y + dy / ratio }))
         drag.current = { x: e.clientX, y: e.clientY }
       }}
-      onPointerUp={() => { drag.current = null }}
-      onPointerLeave={() => { drag.current = null }}
-      onPointerCancel={() => { drag.current = null }}>
+      onPointerUp={() => { drag.current = null; setDragging(false) }}
+      onPointerLeave={() => { drag.current = null; setDragging(false) }}
+      onPointerCancel={() => { drag.current = null; setDragging(false) }}>
       <defs>
         {Object.entries(colors).map(([id, color]) => <marker key={id} id={'arrow-' + id}
           markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
           <path d="M0 0L8 4L0 8Z" fill={color}/>
         </marker>)}
       </defs>
-      <g transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}>
+      <g className={dragging ? undefined : 'eased'}
+        style={{transform: `translate(${view.x}px,${view.y}px) scale(${view.scale})`}}>
         {paths.map(({ edge, x, y, path }) => {
           const active = focused === edge.id || (!focused && (selected === edge.subject || selected === edge.object))
           const color = edge.conflicts.length ? 'conflict' : active ? 'active' : 'base'
@@ -204,7 +211,7 @@ function Inspector({ data, selected, select, focused, open, close }: Selection &
           {edge.negated ? 'NOT ' : ''}{edge.predicate} →</span> {term(edge.object)}
         {evidence && <details open={edge.id === focused || undefined}>
           <summary>Evidence ({evidence.length+experiences.length})</summary>
-          {experiences.map(e=><p key={e.id}>{e.source} · <a href={'/api/chamber/memory/'+e.id} target="_blank" rel="noreferrer">{e.finding}</a></p>)}
+          {experiences.map(e=><p key={e.id}>{e.source} · <EvidenceLink link={'/api/chamber/memory/'+e.id}>{e.finding}</EvidenceLink></p>)}
           {evidence.map((s,i) => <div className="graph-source" key={i}>
             <blockquote>“{s.quote}”</blockquote>
             <a href={s.url} target="_blank" rel="noopener noreferrer">{s.title} <ArrowUpRight size={13}/></a>
@@ -319,10 +326,14 @@ export function KnowledgeGraph({ count, open, busy, refreshLibrary }: {
         if (graph.nodes.some(n=>!classified.has(n.id))) throw new Error()
         setRoots(roots)
         setData(graph)
-        setVisit(old=>({branch:pathTo(roots,old.branch?.id).at(-1)}))
+        setVisit(old=>{
+          if (!old.branch) return old
+          const branch=pathTo(roots,old.branch.id).at(-1)
+          return branch ? {branch,keep:true} : {}
+        })
         setStatuses(next)
         if (!next.some(row=>row.status==='pending')) setError('')
-        last = JSON.stringify(status)
+        last = JSON.stringify(next)
       } catch {
         last = ''
         if (live) setError('Graph synchronization pending. Check the backend or retry.')

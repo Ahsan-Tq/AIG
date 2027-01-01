@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 import unicodedata
 from contextlib import closing, contextmanager
@@ -18,7 +19,27 @@ def question_key(text: str) -> str:
     """Preserve internal punctuation and operators such as C++ and C#."""
     folded = unicodedata.normalize("NFC", text.casefold())
     compact = " ".join(folded.split())
-    return compact.rstrip(" ?!.？。！") or compact
+    key = compact
+    while key and key[-1] in " ?!.？。！":
+        # A factorial such as 5! or n! is part of the question, not emphasis.
+        if key[-1] == "!" and re.search(r"(?:\d|\)|(?<!\w)[b-hj-z])!$", key):
+            break
+        key = key[:-1]
+    return key or compact
+
+
+# Words that say nothing about the subject of a memory.
+STOPWORDS = frozenset("""a about am an and any are as at be been but by can could did do does for from had has
+have he her him his how i if in into is it its just like many me more most much my no not of on or our please
+she should so some tell than that the their them then there these they this those to up us was we were what when
+where which who why will with would you your""".split())
+
+
+def content_words(text):
+    """Whole, lightly singularized words. Substrings never count as matches."""
+    words = re.findall(r"\w+", text.casefold())
+    return {w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+            for w in words if w not in STOPWORDS}
 
 
 @dataclass(frozen=True)
@@ -220,16 +241,28 @@ class Store:
     def reset(self):
         with self.writer, closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
+            present = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             backup = self._backup("memory-reset")
-            for table in ("chamber_memory", "relationship_evidence", "topic_evidence",
-                          "topic_scans", "graph_reviews", "local_graph_reviews", "belongs_to",
-                          "relationships", "concept_aliases", "concepts", "source_lineage",
-                          "memory_vectors", "sources", "entries"):
-                db.execute("DELETE FROM " + table)
-            db.execute("DELETE FROM categories WHERE parent IS NOT NULL")
-            if db.execute("PRAGMA foreign_key_check").fetchone():
-                raise sqlite3.IntegrityError("Invalid reset")
-            db.commit()
+            try:
+                # Children first. Upgraded databases also hold archives from retired
+                # versions. The legacy evidence still references saved sources.
+                for table in ("legacy_relationship_evidence", "legacy_relationships", "legacy_concepts",
+                              "episodes", "experiment", "scenarios",
+                              "chamber_memory", "relationship_evidence", "topic_evidence",
+                              "topic_scans", "graph_reviews", "local_graph_reviews", "belongs_to",
+                              "relationships", "concept_aliases", "concepts", "source_lineage",
+                              "memory_vectors", "sources", "entries"):
+                    if table in present:
+                        db.execute("DELETE FROM " + table)
+                db.execute("DELETE FROM categories WHERE parent IS NOT NULL")
+                if db.execute("PRAGMA foreign_key_check").fetchone():
+                    raise sqlite3.IntegrityError("Invalid reset")
+                db.commit()
+            except sqlite3.Error:
+                # Nothing was deleted, so the extra copy has no purpose.
+                db.rollback()
+                backup.unlink(missing_ok=True)
+                raise
             self.generation += 1
             return backup.name
 
@@ -464,6 +497,7 @@ class Store:
             """, (concept, concept))]
 
     def chamber_concepts(self, query):
+        query = " ".join(re.findall(r"[\w+#'’-]+", query))
         with closing(self.connect()) as db:
             return [dict(r) for r in db.execute("""
                 SELECT DISTINCT c.id,c.name FROM concepts c JOIN concept_aliases a ON c.id=a.concept_id
@@ -499,13 +533,20 @@ class Store:
             return row[0]
 
     def chamber_recall(self, query, limit=5):
-        import re
-        terms=list(dict.fromkeys(re.findall(r"[\w]+",query.lower())))[:36]
-        if not terms:return []
+        """Rank memories by shared subject words. Topic matches count double."""
+        terms = content_words(query)
+        if not terms:
+            return []
+        ranked = []
+        for row in self.chamber_recent(None):
+            score = 2*len(terms & content_words(row["topic"])) + len(terms & content_words(row["finding"]))
+            if score:
+                ranked.append((score, row["id"], row))
+        ranked.sort(key=lambda item: item[:2], reverse=True)
+        return [row for _, _, row in ranked[:limit]]
+
+    def chamber_recent(self, limit=3):
         with closing(self.connect()) as db:
-            # Prefer exact topic matches over words occurring only in an observation.
-            scores=["(2*(instr(lower(topic),?)>0)+(instr(lower(finding),?)>0))" for _ in terms]
-            rows=db.execute("SELECT id,topic,action,finding,source,relationship,created_at,("+
-                "+".join(scores)+") AS score FROM chamber_memory WHERE score>0 ORDER BY score DESC,id DESC LIMIT ?",
-                [v for t in terms for v in (t,t)]+[limit])
-            return [dict(r) for r in rows]
+            return [dict(r) for r in db.execute(
+                "SELECT id,topic,action,finding,source,relationship,created_at FROM chamber_memory "
+                "ORDER BY id DESC LIMIT ?", (-1 if limit is None else limit,))]

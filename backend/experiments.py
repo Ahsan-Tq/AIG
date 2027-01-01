@@ -1,6 +1,7 @@
 """Single-process cognitive experiments. Only committed findings survive termination."""
 import asyncio
 import json
+import sqlite3
 import time
 from uuid import uuid4
 from typing import Literal
@@ -87,7 +88,7 @@ def install(app, store, memory, model, search, missing):
         try:
             if kind=="scenario":
                 s["prompt"]=text;s["world"]=None
-            query=(text+" "+s["prompt"]).strip()[:800] or "Prior experimental observations and observer testimony"
+            query=(text+" "+s["prompt"]).strip()[:800]
             refs=await run_in_threadpool(retrieve,store,memory,query)
             check()
             for ref,content in refs.items():
@@ -97,12 +98,14 @@ def install(app, store, memory, model, search, missing):
             if kind=="research":
                 if s["research"]:raise HTTPException(409,"Research allowance used for this experiment.")
                 if missing:raise HTTPException(503,"Research providers are unavailable.")
-                s["research"]=True
                 async for line in respond(text[:400],store,search,model,store.recall(text[:400]),False,memory,store.has_entries()):
                     check()
                     event=json.loads(line)
                     log("Research",event["message"])
-                    if event["stage"]=="complete":refs["Research"]=event["entry"]["answer"][:800]
+                    if event["stage"]=="complete":
+                        # A failed search leaves the allowance available for a retry.
+                        s["research"]=True
+                        refs["Research"]=event["entry"]["answer"][:800]
             if "LLM_API_KEY" in missing:raise HTTPException(503,"Configure the backend language model.")
             context=dict(turn=kind,message=text,scenario=s["prompt"],state=s["world"],history=s["history"][-8:],evidence=refs)
             s["phase"]="Generating"
@@ -164,6 +167,7 @@ def install(app, store, memory, model, search, missing):
             s["paused"]=True
             raise HTTPException(429,str(exc)) from None
         except ResearchError as exc:raise HTTPException(502,str(exc)) from None
+        except sqlite3.Error:raise HTTPException(503,"Could not access local memory. Try again.") from None
         except ValueError:raise HTTPException(502,"Model returned no usable spoken response.") from None
         finally:
             s["task"]=None

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowRight, Atom, Box, BrainCircuit, ChevronRight, Database, LoaderCircle,
-  Orbit, Terminal, Settings2, Telescope, X,
+  ArrowRight, Atom, BrainCircuit, ChevronRight, Database, LoaderCircle,
+  Orbit, Terminal, Settings2, X,
 } from 'lucide-react'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -12,9 +12,8 @@ import { KnowledgeGraph, rememberGraph } from './Graph'
 import { Orb } from './Orb'
 import './style.css'
 import { Sandbox } from './Sandbox'
+import { pageNames, parseRoute, toHash, type Page } from './route'
 
-const pages = { Research: Telescope, Knowledge: Database, Sandbox: Box }
-type Page = keyof typeof pages
 const suggestions = [
   { topic: 'Quantum computing', icon: Atom, question: 'How does quantum computing work?' },
   { topic: 'Neural networks', icon: BrainCircuit, question: 'How do neural networks learn?' },
@@ -22,7 +21,7 @@ const suggestions = [
 ]
 
 function App() {
-  const [page, setPage] = useState<Page>('Research')
+  const [page, setPage] = useState<Page>(() => parseRoute(location.hash).page)
   const [library, setLibrary] = useState<Library | null>(null)
   const [missing, setMissing] = useState<string[] | null>(null)
   const [offline, setOffline] = useState(false)
@@ -48,6 +47,7 @@ function App() {
       const {backup} = await response.json()
       sessionStorage.setItem('aig-reset-note', 'Memory reset. Backup saved in backups/' + backup)
       localStorage.setItem('aig-reset', String(Date.now()))
+      history.replaceState(null, '', toHash('Research'))
       location.reload()
     } catch {
       setResetNotice('Could not confirm reset. Check the server and saved entries.')
@@ -85,8 +85,12 @@ function App() {
     window.addEventListener('storage', invalidate)
     void rememberGraph()
     window.addEventListener('focus', refresh)
+    const follow = () => arrive.current()
+    window.addEventListener('hashchange', follow)
+    follow()
     return () => {
       window.removeEventListener('focus', refresh)
+      window.removeEventListener('hashchange', follow)
       window.removeEventListener('storage', invalidate)
     }
   }, [])
@@ -96,8 +100,12 @@ function App() {
     submitted.current = text.trim()
     setBusy(true)
     setEvents([])
+    history.replaceState(null, '', toHash('Research'))
     try {
       await research(text.trim(), event => {
+        // Reloading or sharing this address brings the finished answer back.
+        if (event.entry && parseRoute(location.hash).page === 'Research')
+          history.replaceState(null, '', toHash('Research', event.entry.id))
         setEvents(previous => [...previous, event])
       }, forceResearch)
     } catch {
@@ -114,12 +122,36 @@ function App() {
     void submit(original, true)
   }
   function navigate(next: Page) {
+    if (location.hash === toHash(next)) arrive.current()
+    else location.hash = toHash(next)
+  }
+  // The address is the source of truth, including Back, Forward and reload.
+  const arrive = useRef(() => {})
+  arrive.current = () => {
+    const { page: next, id } = parseRoute(location.hash)
     selection.current++
     window.scrollTo(0,0)
     setPage(next)
-    setSaved(undefined)
+    document.title = next === 'Research' ? 'AIG — AI That Grows' : next + ' · AIG'
     setLoadError(false)
-    if (next === 'Knowledge') void refresh()
+    if (next === 'Knowledge') {
+      void refresh()
+      if (id) void read(id)
+      else setSaved(undefined)
+    } else {
+      setSaved(undefined)
+      if (next === 'Research' && id && !busy && result?.entry?.id !== id) void restore(id)
+    }
+  }
+  async function restore(id: number) {
+    const request = selection.current
+    try {
+      const entry = await get<Entry>('knowledge/' + id)
+      if (selection.current !== request) return
+      submitted.current = entry.question
+      setQuestion(entry.question)
+      setEvents([{ stage: 'complete', message: 'Saved answer reopened', entry }])
+    } catch { history.replaceState(null, '', toHash('Research')) }
   }
   async function read(id: number) {
     const request = ++selection.current
@@ -131,6 +163,7 @@ function App() {
       if (selection.current === request) setLoadError(true)
     }
   }
+  const openEntry = (id: number) => { location.hash = toHash('Knowledge', id) }
   const online = offline ? 'Offline' : missing ? 'Online' : 'Connecting'
   return <>
     <header><div className="bar">
@@ -138,8 +171,8 @@ function App() {
         <img src="/aig.svg?v=mono" width="36" alt=""/>AIG <small>AI THAT GROWS</small>
       </button>
       <nav aria-label="Workspace">
-        {Object.keys(pages).map((label, i) =>
-          <button key={label} onClick={() => navigate(label as Page)}
+        {pageNames.map((label, i) =>
+          <button key={label} onClick={() => navigate(label)}
             aria-current={page === label ? 'page' : undefined}>
             <small aria-hidden="true">0{i + 1}</small>{label}
           </button>)}
@@ -187,26 +220,26 @@ function App() {
         {result?.entry && <Response entry={result.entry} origin={result.origin} busy={busy}
           onResearch={() => researchAgain(submitted.current)}/>}
         {!!events.length && !busy && <button className="reset" onClick={() => {
-          setQuestion(''); setEvents([]); field.current?.focus()
+          setQuestion(''); setEvents([]); history.replaceState(null, '', toHash('Research')); field.current?.focus()
         }}>New question <ArrowRight size={16}/></button>}
       </>}
       {page === 'Knowledge' && <section className="secondary">
         <h1 className={saved ? undefined : "sr-only"}>Knowledge base</h1>
         {saved ? <>
-          <button className="back" onClick={() => setSaved(undefined)}>← All entries</button>
+          <button className="back" onClick={() => navigate('Knowledge')}>← All entries</button>
           <Response entry={saved} busy={busy} onResearch={researchAgain}/>
         </> : <>
-          <KnowledgeGraph refreshLibrary={refresh} count={library?.count ?? 0} open={read} busy={busy}/>
+          <KnowledgeGraph refreshLibrary={refresh} count={library?.count ?? 0} open={openEntry} busy={busy}/>
           <h2 className="mt-7 saved-title"><Database />Saved entries</h2>
           {library?.count === 0 && <p>Your first sourced answer will appear here.</p>}
           {loadError && <p role="alert" className="warning">Unable to load this entry. Please retry.</p>}
           {library?.entries.map(entry => <button className="panel row item" key={entry.id}
-            onClick={() => read(entry.id)}>{entry.question}
+            onClick={() => openEntry(entry.id)}>{entry.question}
             <span>{entry.created_at.slice(0, 10)} <ChevronRight size={16}/></span>
           </button>)}
         </>}
       </section>}
-      {page === 'Sandbox' && <Sandbox />}
+      <Sandbox visible={page === 'Sandbox'}/>
     </main>
     <dialog ref={settings} className="panel" aria-label="Provider settings">
       <div className="row"><h2>Provider settings</h2>
@@ -222,7 +255,7 @@ function App() {
       <button className="back" onClick={refresh}>Refresh status</button>
       <details className="mt-5" onToggle={e => {if (!e.currentTarget.open) setConfirm('')}}>
         <summary>Reset AIG Memory</summary>
-        <p className="my-3">This ends experiments and clears research, sources, embeddings, graph knowledge and experimental memories. A verified local backup is created first.</p>
+        <p className="my-3">This ends experiments and clears research, sources, embeddings, graph knowledge, experimental memories and records kept from earlier versions. A verified local backup is created first.</p>
         <label>Type RESET AIG MEMORY to confirm
           <input className="block w-full border border-neutral-500 p-2 my-2" value={confirm}
             onChange={e => setConfirm(e.target.value)} disabled={resetting}/>

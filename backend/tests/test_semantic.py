@@ -185,7 +185,10 @@ def test_minilm_labeled_retrieval(store):
     for question, answer in corpus:
         store.save(question, answer + " [1].", {1: Source("Fixture", "https://example.org", answer)})
     memory = Memory(store, 0.55)
-    memory.backfill()
+    try:
+        memory.backfill()
+    except EmbeddingUnavailable:
+        pytest.skip("MiniLM is not installed. See Installation in README.md.")
     cases = [
         ("Define black holes.", 1, True),
         ("Explain how quantum computing works.", 2, True),

@@ -28,7 +28,7 @@ def _model():
         from sentence_transformers import SentenceTransformer
         return SentenceTransformer(MODEL, revision=REVISION, device="cpu",
                                    local_files_only=True, trust_remote_code=False)
-    except (ImportError, OSError, ValueError, RuntimeError) as exc:
+    except Exception as exc:  # A partial download can fail in many library-specific ways.
         raise EmbeddingUnavailable from exc
 
 

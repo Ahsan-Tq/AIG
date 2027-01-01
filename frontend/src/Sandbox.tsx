@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Plus, Terminal, X } from 'lucide-react'
+import { EvidenceLink } from './Evidence'
 import { Formation, type Motion } from './Formation'
 import './sandbox.css'
 
@@ -7,11 +8,15 @@ type Event = { time: string; label: string; text: string; link?: string }
 type World = {environment:string; objective:string; resources:string[]; conditions:string[]; constraints:string[]; actions:string[]; remaining:number; status:string}
 async function post(path:string, body?:unknown) {
   const response=await fetch('/api/experiments'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-  if(!response.ok) throw Object.assign(new Error((await response.json()).detail||'Request failed'),{status:response.status})
+  if(!response.ok) {
+    const detail=(await response.json().catch(()=>null))?.detail
+    throw Object.assign(new Error(typeof detail==='string'?detail:'Request failed. Check the backend.'),{status:response.status})
+  }
   return response.json()
 }
 
-export function Sandbox() {
+// Stays mounted while other pages are open, so a conversation survives a visit to Knowledge.
+export function Sandbox({visible}:{visible:boolean}) {
   const [status, setStatus] = useState<'Dormant' | 'Active' | 'Suspended'>('Dormant')
   const [scenario, setScenario] = useState('')
   const [draft, setDraft] = useState('')
@@ -29,6 +34,9 @@ export function Sandbox() {
   const key=useRef(''), revision=useRef(0), locked=useRef(false), controlling=useRef(false)
   const [busy,setBusy]=useState(false),[speech,say]=useState(''),[expression,express]=useState(''),[world,updateWorld]=useState<World|null>(null)
   useEffect(()=>()=>{revision.current++;if(key.current)void post('/'+key.current+'/control/terminate').catch(()=>{})},[])
+  function end(){
+    key.current='';setStatus('Dormant');setMessage('');setScenario('');updateWorld(null);say('');express('')
+  }
   async function turn(kind:string,text='',count=1){
     if(locked.current||!key.current)return
     locked.current=true;setBusy(true)
@@ -57,6 +65,7 @@ export function Sandbox() {
     }catch(error){
       if(token===revision.current){record('Error',error instanceof Error?error.message:'Turn unavailable.')
         if((error as {status?:number}).status===429)setStatus('Suspended')
+        if((error as {status?:number}).status===404)end()
         setPreview(undefined)}
     }finally{locked.current=false;setBusy(false)}
   }
@@ -75,11 +84,14 @@ export function Sandbox() {
         const op=next==='Dormant'?'terminate':next==='Suspended'?'suspend':'resume'
         await post('/'+key.current+'/control/'+op)
         setPreview(undefined);setStatus(next);record('System',op==='suspend'?'Experiment suspended.':op==='resume'?'Experiment resumed.':'Experiment terminated.')
-        if(op==='terminate'){key.current='';setMessage('');setScenario('');updateWorld(null)}
+        if(op==='terminate')end()
       }
-    }catch(e){record('Error',String(e))}finally{controlling.current=false}
+    }catch(e){
+      record('Error',e instanceof TypeError?'Cannot reach the local API.':e instanceof Error?e.message:'Request failed.')
+      if((e as {status?:number}).status===404)end()
+    }finally{controlling.current=false}
   }
-  return <section className="sandbox" aria-label="Sandbox">
+  return <section className="sandbox" aria-label="Sandbox" hidden={!visible}>
     <div className="sb-head">
       <h1>{scenario ? 'Scenario experimentation' : 'Free conversation'}</h1>
       <div className="sb-controls">
@@ -91,7 +103,7 @@ export function Sandbox() {
     </div>
     <div className="sb-stage">
       <div className="sb-portrait">
-        <div className="sb-visual"><Formation motion={status==='Suspended'?'Suspended':preview ?? status}/></div>
+        <div className="sb-visual"><Formation motion={status==='Suspended'?'Suspended':preview ?? status} visible={visible}/></div>
         <div className="sb-response" aria-live="polite">
           <span className="sb-label">AIG · {expression && active ? expression : status}</span>
           <p>{speech || (busy?'Awaiting AIG’s response…':'Awaiting experiment.')}</p>
@@ -103,7 +115,7 @@ export function Sandbox() {
           {events.length === 0 && <li>Awaiting experiment events.</li>}
           {events.map((event, i) => <li key={i}>
             <span className="sb-label">{event.time} · {event.label}</span>
-            <p>{event.text} {event.link && <a href={event.link} target="_blank" rel="noreferrer">Evidence</a>}</p>
+            <p>{event.text} {event.link && <EvidenceLink link={event.link}>Evidence</EvidenceLink>}</p>
           </li>)}
         </ol>
         <div className="sb-preview">

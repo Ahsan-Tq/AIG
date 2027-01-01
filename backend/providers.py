@@ -164,9 +164,13 @@ class ChatCompletions:
                         "use string arrays for resources, conditions, constraints and actions. "
                         "Select an action string exactly from the current or proposed actions, with a short "
                         "public justification and explicitly fictional narrative consequence. Respect prior "
-                        "conditions and constraints. For free conversation only speech is required.")
-        return await self._complete(instructions, perception, response_format={"type":"json_object"},
-                                    max_completion_tokens=900)
+                        "conditions and constraints. For free conversation only speech is required. "
+                        "For turn=scenario, scenario MUST be a nested JSON object, environment a short string, "
+                        "actions a nonempty array of short strings. Include top-level action equal to one of those strings. "
+                        "For turn=step use a top-level action copied exactly from state.actions.")
+        options = {"reasoning_effort": "low"} if self.model == "openai/gpt-oss-120b" and self.url.startswith("https://api.groq.com/") else {}
+        return await self._complete(instructions, perception, **options, response_format={"type":"json_object"},
+                                    max_completion_tokens=1800)
 
     async def _complete(self, instructions, payload, **options):
         body = {
@@ -194,6 +198,8 @@ class ChatCompletions:
                 await asyncio.sleep(delay)
         try:
             choice = data["choices"][0]
+            if choice.get("finish_reason") == "length":
+                raise ResearchError("The model reached its response length limit. Try a shorter request.")
             answer = choice["message"]["content"]
             if (not isinstance(answer, str) or len(answer) > 16000
                     or choice.get("finish_reason", "stop") != "stop"):

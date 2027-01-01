@@ -1,10 +1,12 @@
 # AI assistance and evaluation
 
+## Submission release
+
+Claude reviewed the project, fixed the defects listed in the changelog, added regression tests and wrote the start scripts. The backend suite reports 167 passed and 1 skipped on Python 3.11, 3.12 and 3.13. The skipped test needs the local MiniLM weights, which were not available in that environment. All 11 frontend tests and the production build passed. Browser checks covered every page on an empty database and on a copy of a real one, at desktop and phone widths. Search, model replies and embeddings were simulated in those checks, so they do not show live Groq or Tavily behaviour.
+
 ## Submission preparation
 
 Codex revised the demonstration guide and AI concept explanations, then checked the source archive and ran regression tests. Provider tests use fixtures.
-
-Claude Code then reorganized the README, added the concept overview and missing API routes, corrected outdated scope notes, and built, scanned and tested the submission archive. Claude Code also added the bounded retry for short Groq rate limits, checked with a local stand-in server.
 
 ## Phase 5.3
 
@@ -76,3 +78,7 @@ For newly generated explanations, Groq is asked to append at most 12 structured 
 In the earlier browser fixtures, direct recall used zero provider calls, synthesis used one model call, and filling an evidence gap used two model calls and one search. These are example traces. A citation correction can add a model call.
 
 Phase 2C verification made no live Groq or Tavily requests. It did not assess hosted model accuracy, source reliability or billing status. The project owner should review AI-assisted work and follow the course's disclosure requirements. See [AI concepts](AI_CONCEPTS.md) for the tests and limitations of each capability.
+
+## AIG v1.0
+
+ChatGPT and Codex assisted with the research, graph and conversational experiment implementation. Claude reviewed the project and supplied the December 31 regression fixes. Codex independently tested that archive, exercised the live providers and adjusted the structured scenario request after reproducing a failure. See RELEASE_VERIFICATION.md for the evidence.

@@ -1,8 +1,18 @@
 # AIG changelog
 
-## Automatic retry after short rate limits
+## Submission release
 
-A short per-minute Groq limit used to suspend the experiment immediately. AIG now waits for the reported reset and retries within a fixed bound. Daily, long and unknown limits still stop.
+Fixed after a full review. The features and visual design are unchanged.
+
+- Reset now works on databases upgraded from earlier versions and removes the leftover backup if it fails.
+- The Sandbox conversation survives page changes. An expired experiment returns to Dormant. Failed research no longer consumes the single request.
+- Memory recall in the Sandbox ignores filler words, so unrelated memories no longer appear.
+- “5!” and “5” are separate questions. Very large IDs and malformed text return a validation error. Requests from other websites cannot change data.
+- A short Groq rate limit (HTTP 429) no longer interrupts a reply. AIG waits and retries within set bounds.
+- An incomplete model download is reported as unavailable instead of crashing.
+- The 3D camera stays in place when knowledge arrives. Zoom buttons and dragging ease. The 2D map uses the available width, zooms towards the pointer and animates.
+- Pages, entries and answers have addresses for Back, Forward and reload. Evidence opens in the page instead of raw JSON.
+- Added `start.bat`, `start.sh` and `start.py` for a one-step start.
 
 ## Phase 5.0 cleanup
 
@@ -112,7 +122,7 @@ Milestones follow the Git history. Phase 2A is the persistent recall milestone p
 - Displayed similarity scores, source lineage and distinct labels for direct recall, synthesis, combined evidence and new research.
 - Added tests covering ranking, offline reuse, restarts, evidence gaps, provenance and the ten-question MiniLM evaluation.
 
-**Upgrade.** Install the Python dependencies and cache the pinned model once using the [setup guide](README.md#installation-and-local-execution). The default candidate threshold is 0.55. Startup adds two tables and fills missing vectors. Existing entries and sources stay intact.
+**Upgrade.** Install the Python dependencies and cache the pinned model once using the [setup guide](README.md#installation-and-local-execution-commands). The default candidate threshold is 0.55. Startup adds two tables and fills missing vectors. Existing entries and sources stay intact.
 
 ## Phase 2A — Persistent memory and recall
 
@@ -133,3 +143,7 @@ Milestones follow the Git history. Phase 2A is the persistent recall milestone p
 ## Verification through Phase 2B
 
 The review of `6eb72bb` ran 55 backend tests with zero failures and one Starlette TestClient deprecation warning. TypeScript and the Vite production build passed. The real local MiniLM model matched all ten development labels. External search and generation were mocked. The [roadmap](ROADMAP.md) tracks unimplemented work.
+
+## AIG v1.0
+
+Integrated the December 31 regression fixes for legacy reset, experimental memory, subject matching, tab persistence, quota accounting, factorial keys, camera continuity, unavailable embeddings, write origins and identifier bounds. Included hash navigation, in-page evidence, launcher scripts and bounded Groq waits. Clarified scenario JSON and increased its completion budget.

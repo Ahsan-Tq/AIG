@@ -108,7 +108,7 @@ def local_candidates(excerpt):
         if predicate.casefold() in {"is a", "is an", "are"}:
             obj = obj.partition(" where ")[0]
             if predicate.casefold() in {"is a", "is an"}:
-                obj = re.split(r"\s+that\s+", obj, 1, flags=re.I)[0]
+                obj = re.split(r"\s+that\s+", obj, maxsplit=1, flags=re.I)[0]
         if re.fullmatch(ROLE, predicate, re.I):
             obj = obj.partition(" — ")[0]
         if (len(subject.split()) > 5 or _LOCAL_VERB.search(" " + obj + " ")

@@ -18,7 +18,8 @@ def parse_reply(raw):
 
 def retrieve(store, memory, query):
     if not query.strip():
-        return {}
+        # A new conversation has no subject yet. Offer the latest experiences.
+        return {"E"+str(row["id"]):row["source"]+" "+row["finding"] for row in store.chamber_recent()}
     refs={}
     for row in store.chamber_recall(query):
         refs["E"+str(row["id"])]=row["source"]+" "+row["finding"]

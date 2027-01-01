@@ -5,7 +5,7 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { Focus, Minus, Plus } from 'lucide-react'
-import { CameraTrail, poseAt, phase, type Pose, type Visit } from './navigation'
+import { CameraTrail, duration, poseAt, phase, type Pose, type Visit } from './navigation'
 import { constellation } from './constellation'
 import type { Branch } from './Branches'
 import type { GraphData } from './graphLayout'
@@ -16,7 +16,9 @@ type Props = {
 }
 type Hit = { x: number; y: number; w: number; h: number; branch?: Branch; id?: number; radius?: number }
 
-function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {current: Props}) {
+type Memory = { pose?: Pose; trail: CameraTrail }
+
+function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {current: Props}, memory: Memory) {
   const {data, roots, arrivals} = props.current
   const gl = canvas.getContext('webgl2', {alpha:true, antialias:true})
   if (!gl) throw Error('WebGL 2 unavailable')
@@ -27,9 +29,10 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
   const controls = new OrbitControls(camera, canvas)
   controls.minDistance = .25
   controls.maxDistance = 70
-  controls.enableDamping = false
+  controls.dampingFactor = .14
   controls.zoomSpeed = .85
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  controls.enableDamping = !reduced.matches
   const dpi = Math.min(devicePixelRatio, 1.6)
   renderer.setPixelRatio(dpi)
   let width = 0, height = 0, distance = 10
@@ -110,8 +113,9 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
   }
 
   let frame = 0, start = performance.now()
-  const trail = new CameraTrail()
-  let flight: {from:Pose; to:Pose; time:number} | undefined
+  const trail = memory.trail
+  let ready = false
+  let flight: {from:Pose; to:Pose; time:number; ms:number} | undefined
   let hover:Hit|undefined, hits:Hit[] = []
   let active:Branch|undefined
   let targets:Vector3[] = [], origins:Vector3[] = []
@@ -143,7 +147,7 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
       controls.target.copy(dest.target)
       controls.update()
     } else {
-      flight={from,to:dest,time:motion}
+      flight={from,to:dest,time:motion,ms:duration}
     }
     schedule()
   }
@@ -162,6 +166,13 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
     distance=(portrait ? Math.max(15,9/camera.aspect) : Math.max(10,15/camera.aspect))
     buildOutlines()
     focus(props.current.visit,true)
+    // Fresh data rebuilds the scene. Return to the view the person had.
+    if (!ready && memory.pose) {
+      camera.position.copy(memory.pose.position)
+      controls.target.copy(memory.pose.target)
+      controls.update()
+    }
+    ready = true
   }
   const cursor = new Vector3()
   function project(v:Vector3) {
@@ -176,14 +187,14 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
     frame=0
     if (!width || !height) return
     if (flight) {
-      const t=phase(now-flight.time,reduced.matches)
+      const t=phase((now-flight.time)*duration/flight.ms,reduced.matches)
       const pose=poseAt(flight.from,flight.to,t)
       camera.position.copy(pose.position)
       controls.target.copy(pose.target)
       controls.update()
       if (t===1) flight=undefined
       else schedule()
-    }
+    } else controls.update() // Drag momentum. A change schedules the next frame.
     camera.updateMatrixWorld()
     const zoom=distance/controls.getDistance()
     const moving=phase(now-motion,reduced.matches)
@@ -306,9 +317,13 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
     else props.current.choose(hit?.branch)
   }
   function zoom(scale:number) {
-    flight=undefined
-    camera.position.sub(controls.target).multiplyScalar(scale).add(controls.target)
-    controls.update()
+    // Rapid clicks add up from where the current movement would end.
+    const end = flight?.to ?? {position:camera.position.clone(),target:controls.target.clone()}
+    const offset = end.position.clone().sub(end.target).multiplyScalar(scale)
+    offset.clampLength(controls.minDistance,controls.maxDistance)
+    flight = {from:{position:camera.position.clone(),target:controls.target.clone()},
+      to:{position:offset.add(end.target),target:end.target.clone()},time:performance.now(),ms:260}
+    schedule()
   }
   function key(e:KeyboardEvent) {
     const delta = camera.position.clone().sub(controls.target)
@@ -354,6 +369,7 @@ function mount(canvas: HTMLCanvasElement, labels: HTMLCanvasElement, props: {cur
   return {
     zoom, focus, schedule,
     destroy() {
+      if (ready) memory.pose = flight?.to ?? {position:camera.position.clone(),target:controls.target.clone()}
       observer.disconnect()
       cancelAnimationFrame(frame)
       controls.dispose()
@@ -375,16 +391,17 @@ export default function Space(props: Props) {
   const labels=useRef<HTMLCanvasElement>(null)
   const scene=useRef<ReturnType<typeof mount> | null>(null)
   const current=useRef(props)
+  const memory=useRef<Memory>({trail:new CameraTrail()})
   current.current=props
   useEffect(()=>{
     try {
-      scene.current=mount(canvas.current!,labels.current!,current)
+      scene.current=mount(canvas.current!,labels.current!,current,memory.current)
     } catch {
       current.current.fallback()
     }
     return ()=>{ scene.current?.destroy(); scene.current=null }
   },[props.data, props.roots])
-  useEffect(()=>{ scene.current?.focus(props.visit) },[props.visit])
+  useEffect(()=>{ if (!props.visit.keep) scene.current?.focus(props.visit) },[props.visit])
   useEffect(()=>{ scene.current?.schedule() },[props.selected])
   return <div className="space">
     <canvas ref={canvas} tabIndex={0} aria-label="3D memory network. Arrow keys rotate, Shift plus arrows pan, plus and minus zoom, Escape goes back, Home resets. Browse domains or switch to 2D to navigate by keyboard."/>

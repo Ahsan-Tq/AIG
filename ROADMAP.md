@@ -15,6 +15,7 @@ The original seven-day project plan is organized here by milestone. A completed 
 | Monochrome workspace and spatial memory | Interactive research portrait, 3D branch navigation and accessible 2D fallback | Five layout tests, live browser inspection, simulated WebGL outage and RTX 3060 camera timing |
 | Graph synchronization and navigation | Cited topic mentions, automatic local reconciliation, recovery controls and reversible camera navigation | Seven synchronization cases, four camera and breadcrumb tests, two-tab browser check and SQLite comparison after migration |
 | Cognitive Sandbox | Conversation, evidence retrieval and bounded scenario decisions | [Experiment tests](backend/tests/test_experiments.py) |
+| Submission release | Defect fixes, smoother maps and navigation, one-step start and a clean archive | [Regression tests](backend/tests/test_regressions.py) and the checks in [AI_USAGE.md](AI_USAGE.md) |
 | Memory reset | Confirmed deletion with verified backup and stale-write protection | [Reset tests](backend/tests/test_reset.py) |
 
 ## Planned
@@ -23,3 +24,7 @@ The original seven-day project plan is organized here by milestone. A completed 
 | --- | --- | --- |
 | Evidence quality | Measure missed aliases and false merges on labeled terms. Evaluate stale evidence and conflicts beyond explicit negation and single-value checks. | Test a fixed set of conflicting claims and inspect supporting excerpts. |
 | Evaluation and delivery | Expand paraphrase and near-miss cases, measure latency and provider usage, and rehearse installation. | Reproduce results from a clean checkout and report failed cases alongside successes. |
+
+## AIG v1.0
+
+The release architecture consists of Research, Knowledge and conversational Sandbox. Earlier physical simulations are historical. Future evaluation should measure semantic recall precision and scenario reliability.

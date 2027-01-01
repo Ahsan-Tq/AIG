@@ -1,14 +1,17 @@
 import asyncio
 import logging
+import mimetypes
 import os
 import sqlite3
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from dotenv import dotenv_values
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Path as PathParam, Query
+from fastapi.exceptions import RequestValidationError
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -19,6 +22,23 @@ from .semantic import EmbeddingUnavailable, Memory, encode
 from .store import Store
 
 ROOT = Path(__file__).resolve().parents[1]
+MAX_ID = 2**63 - 1  # SQLite integer limit
+RecordId = Annotated[int, PathParam(le=MAX_ID)]
+# Some Windows registries map .js to text/plain, which browsers refuse to run as a module.
+mimetypes.add_type("text/javascript", ".js")
+
+
+def trusted_origin(request):
+    """Browsers name the calling page on writes. Only this app and local tools may write."""
+    origin = request.headers.get("origin")
+    if request.method in ("GET", "HEAD", "OPTIONS") or not origin:
+        return True
+    try:
+        parts = urlsplit(origin)
+        return (parts.hostname in ("localhost", "127.0.0.1", "::1")
+                or bool(parts.netloc) and parts.netloc == request.headers.get("host"))
+    except ValueError:
+        return False
 
 
 class ResetConfirmation(BaseModel):
@@ -60,13 +80,20 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
     install(app, store, memory, model, search, missing)
     store.chamber_schema()
     @app.get("/api/chamber/memory/{memory_id}")
-    def experience(memory_id:int):
+    def experience(memory_id: RecordId):
         rows=store.chamber_evidence(memory_id=memory_id)
         if not rows:raise HTTPException(404,"Unknown chamber memory.")
         return rows[0]
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request, exc):
+        # Never echo the input. It can hold text that cannot be encoded in a reply.
+        return JSONResponse({"detail": [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]}, 422)
+
     @app.middleware("http")
     async def bind_generation(request, call_next):
+        if not trusted_origin(request):
+            return JSONResponse({"detail": "Requests from other websites are not allowed."}, 403)
         # Streaming responses and worker threads inherit the request context.
         token = store.request_generation.set(store.generation)
         try:
@@ -115,7 +142,7 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
         return store.library()
 
     @app.get("/api/knowledge/{entry_id}")
-    def entry(entry_id: int):
+    def entry(entry_id: RecordId):
         result = store.get(entry_id)
         if result is None:
             raise HTTPException(404, "Entry not found.")
@@ -130,7 +157,7 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
         return graph.overview()
 
     @app.get("/api/graph/concepts/{concept_id}")
-    def neighborhood(concept_id: int, depth: int = Query(2, ge=1, le=3),
+    def neighborhood(concept_id: RecordId, depth: int = Query(2, ge=1, le=3),
                      direction: Literal["in", "out", "both"] = "both"):
         result = graph.neighborhood(concept_id, depth, direction)
         if result is None:
@@ -139,7 +166,7 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
         return result
 
     @app.get("/api/graph/concepts/{concept_id}/similar")
-    def similar(concept_id: int):
+    def similar(concept_id: RecordId):
         try:
             candidates = graph.similar(concept_id)
         except EmbeddingUnavailable:
@@ -153,14 +180,15 @@ def create_app(db_path: Path | None = None, providers=None, *, encoder=encode):
         return store.sync_status()
 
     @app.post("/api/graph/local")
-    def local_graph(entry_id: int | None = Query(None, ge=1)):
+    def local_graph(entry_id: int | None = Query(None, ge=1, le=MAX_ID)):
         entry = store.get(entry_id) if entry_id is not None else None
         if entry_id is not None and entry is None:
             raise HTTPException(404, "Entry not found.")
         return index_local(store, entry)
 
     @app.post("/api/graph/backfill")
-    async def backfill(limit: int = Query(3, ge=1, le=3), entry_id: int | None = Query(None, ge=1)):
+    async def backfill(limit: int = Query(3, ge=1, le=3),
+                       entry_id: int | None = Query(None, ge=1, le=MAX_ID)):
         if backfill_lock.locked():
             raise HTTPException(409, "Graph indexing is already running.")
         async with backfill_lock:

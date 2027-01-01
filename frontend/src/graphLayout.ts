@@ -6,8 +6,9 @@ export type Relation = {
 export type GraphData = { nodes: Concept[]; edges: Relation[]; pending: number }
 export type Point = { x: number; y: number }
 
-// Put each component in its own band. Breadth-first layers keep adjacent
-// vertices at most one column apart, even for cycles and reverse edges.
+// Put each component in its own block, then stack the blocks in as many columns
+// as keep the labels largest. Breadth-first layers keep adjacent vertices at most
+// one column apart, even for cycles and reverse edges.
 export function layout(data: GraphData) {
   const adjacent = new Map(data.nodes.map(n => [n.id, new Set<number>()]))
   const outgoing = new Map<number, number>()
@@ -21,7 +22,7 @@ export function layout(data: GraphData) {
     (outgoing.get(b.id) ?? 0) - (outgoing.get(a.id) ?? 0))
   const seen = new Set<number>()
   const points = new Map<number, Point>()
-  let width = 0, height = 0
+  const blocks: {ids: number[]; width: number; height: number}[] = []
   for (const root of roots) {
     if (seen.has(root.id)) continue
     seen.add(root.id)
@@ -40,13 +41,36 @@ export function layout(data: GraphData) {
     const rows = Math.max(...layers.map(l => l.length))
     const band = rows * 90
     const span = (layers.length - 1) * 454
-    width = Math.max(width, span + 254)
+    const column = new Map(layers.flatMap((layer, col) => layer.map(id => [id, col] as const)))
+    // An edge inside one layer bends outside the block and needs room for its label.
+    const bends = data.edges.some(e => column.has(e.subject) && column.get(e.subject) === column.get(e.object))
     layers.forEach((layer, col) => layer.forEach((id, i) => points.set(id, {
-      x: col * 454 - span / 2, y: height + band * (i + .5) / layer.length,
+      x: col * 454 - span / 2, y: band * (i + .5) / layer.length,
     })))
-    height += band + 10
+    blocks.push({ids: layers.flat(), width: span + (bends ? 674 : 254), height: band + 10})
   }
-  for (const p of points.values()) p.y -= (height - 10) / 2
+  const across = Math.max(0, ...blocks.map(b => b.width))
+  const stack = (count: number) => {
+    const heights = Array<number>(count).fill(0)
+    const places = blocks.map(block => {
+      const col = heights.indexOf(Math.min(...heights))
+      heights[col] += block.height
+      return {col, top: heights[col] - block.height}
+    })
+    return {count, places, height: Math.max(0, ...heights)}
+  }
+  // The map is roughly twice as wide as it is tall.
+  const size = (s: ReturnType<typeof stack>) => Math.max(s.count * across / 2, s.height)
+  const best = [1, 2, 3, 4, 5, 6].map(stack).reduce((a, b) => size(b) < size(a) ? b : a)
+  let width = best.count * across, height = best.height
+  blocks.forEach((block, i) => {
+    const {col, top} = best.places[i]
+    for (const id of block.ids) {
+      const p = points.get(id)!
+      p.x += (col - (best.count - 1) / 2) * across
+      p.y += top - (height - 10) / 2
+    }
+  })
 
   // Allocate distinct label positions for parallel and crossing edges.
   const labels = new Map<number, number[]>()

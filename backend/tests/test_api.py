@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from zlib import crc32
 
 import httpx
 import pytest
@@ -10,12 +11,17 @@ from backend.providers import ChatCompletions, Tavily
 from backend.store import Store, question_key
 
 
+def encoder(texts):
+    """Distinct texts get orthogonal vectors, so these tests never need MiniLM."""
+    return [[float(i == crc32(t.encode()) % 997) for i in range(997)] for t in texts]
+
+
 def client(path, missing=None):
     return TestClient(create_app(path, (
         Tavily("https://search.test/search", "test"),
         ChatCompletions("https://model.test/v1", "test", "test-model"),
         missing or [],
-    )))
+    ), encoder=encoder))
 
 
 @pytest.fixture

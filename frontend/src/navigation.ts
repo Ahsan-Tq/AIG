@@ -1,7 +1,8 @@
 import type { Branch } from './Branches'
 import type { Vector3 } from 'three'
 
-export type Visit = { branch?: Branch; restore?: boolean }
+// keep: the data behind a branch was refreshed. The camera must not move.
+export type Visit = { branch?: Branch; restore?: boolean; keep?: boolean }
 export type Pose = { position: Vector3; target: Vector3 }
 export const duration = 700
 

@@ -1,14 +1,14 @@
 # AI concepts in AIG
 
-| Concept | Section |
+| Course concept | Section |
 | --- | --- |
 | Intelligent agents | [Agents and PEAS](#intelligent-agents-and-peas--bounded-agent-implemented) |
-| Knowledge representation | [Answers and evidence](#knowledge-representation--implemented-for-answers-and-evidence) and [taxonomy](#hierarchical-representation-and-taxonomy-construction) |
-| Semantic networks | [Semantic networks and knowledge graphs](#semantic-networks-and-knowledge-graphs--implemented) |
-| Retrieval-augmented generation | [Retrieval-augmented generation](#retrieval-augmented-generation) |
+| Knowledge representation | [Answers and evidence](#knowledge-representation--implemented-for-answers-and-evidence) |
+| Semantic networks | [Networks and knowledge graphs](#semantic-networks-and-knowledge-graphs--implemented) |
+| Retrieval-augmented generation | [Grounded answers](#retrieval-augmented-generation--implemented) |
 | Persistent memory | [Persistent memory](#persistent-memory--implemented) |
-| Decision-making and experiential learning | [Decision-making and experiential learning](#decision-making-and-experiential-learning) |
-| Simulated behavioural expression | [Simulated behavioural expression](#simulated-behavioural-expression) |
+| Decision-making and experiential learning | [Scenarios and retained findings](#decision-making-and-experiential-learning) |
+| Simulated behavioural expression | [Expression](#simulated-behavioural-expression) |
 
 ## One question, three decisions
 
@@ -171,7 +171,7 @@ Contradiction tracking preserves disputed claims for review. In [graph.py](backe
 
 ## Reproduce the checks
 
-Follow the [setup and verification instructions](README.md#verify). The named tests are in [test_api.py](backend/tests/test_api.py), [test_config.py](backend/tests/test_config.py), [test_semantic.py](backend/tests/test_semantic.py), [test_graph.py](backend/tests/test_graph.py) and [test_resolution.py](backend/tests/test_resolution.py). External providers are mocked. See [AI usage](AI_USAGE.md) for the verification boundaries.
+Follow the [setup and verification instructions](README.md#verify). The named tests are in [test_api.py](backend/tests/test_api.py), [test_config.py](backend/tests/test_config.py), [test_semantic.py](backend/tests/test_semantic.py) [test_graph.py](backend/tests/test_graph.py) and [test_resolution.py](backend/tests/test_resolution.py). External providers are mocked. See [AI usage](AI_USAGE.md) for the verification boundaries.
 
 ## Hierarchical representation and taxonomy construction
 
@@ -198,9 +198,15 @@ A mention identifies a concept in a source. A triple makes a specific assertion 
 
 All seven [synchronization tests](backend/tests/test_sync.py) passed. They cover historical misses, repeated research, restart, lineage, distinct names, unsupported topics and rejected claims. The English patterns can miss paraphrases and ambiguous subjects. A name match cannot establish source reliability or resolve every homonym.
 
-## Retrieval-augmented generation
+## Retrieval-augmented generation — implemented
 
-Retrieval augments a model prompt with selected evidence. In [research.py](backend/research.py), local recall precedes semantic ranking. A related question can be answered from saved excerpts or supplemented by Tavily. The generated answer must cite supplied source numbers. Exact recall bypasses generation. The [API tests](backend/tests/test_api.py) exercise citation rejection and reuse. Source selection and factual accuracy remain separate questions.
+Retrieval-augmented generation gives a language model retrieved text to answer from, so the answer can be traced to evidence instead of relying only on prior training. AIG retrieves in order. It tries saved excerpts first, then one Tavily search if they are missing or insufficient. Groq receives the question and the numbered excerpts. The backend accepts the answer only if its citation numbers refer to supplied excerpts, and it allows one correction. The answer, its cited excerpts and their origin are saved together, so a later question can retrieve them again.
+
+**Code.** [research.py](backend/research.py) contains `recalled_sources`, `respond`, `research` and `normalize_citations`. [providers.py](backend/providers.py) contains `Tavily.search` and `ChatCompletions.explain`.
+
+**Verification.** `test_related_synthesis_and_lineage_across_restart` and `test_no_unsupported_saves_or_unbounded_retries` cover grounded answers, rejected references and bounded retries with mocked responses.
+
+**Limit.** A valid citation number shows where a statement came from. It does not prove that the excerpt supports it.
 
 ## Decision-making and experiential learning
 
@@ -211,3 +217,9 @@ Experiential learning here means retaining a finding for later retrieval. [store
 ## Simulated behavioural expression
 
 A model can label its own response with an expressive state. [Sandbox.tsx](frontend/src/Sandbox.tsx) displays this label and selects a motion pattern in [Formation.tsx](frontend/src/Formation.tsx). The particle animation is a visual interpretation of the output. It provides no evidence of consciousness or an internal emotional state. The experiment fixtures exercise the response format, while visual checks cover the rendered interface.
+
+## Natural language, scenario reasoning and human–AI interaction
+
+The conversational interface turns a user premise into a bounded state description. In backend/providers.py, conversation requests JSON. In backend/experiments.py, turn validates strings, available actions, consumables and the five-step limit. For example, a spacecraft may choose a proposed course change. Only resource accounting and step progression follow local rules. The narrated trajectory is fictional.
+
+A user can teach a statement, inspect a source or suspend an experiment through frontend/src/Sandbox.tsx. This feedback loop gives the human control over what is observed and acquired. The database labels testimony and simulated experience separately. The expression label controls particle animation and has no independent psychological measurement.

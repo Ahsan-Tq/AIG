@@ -1,73 +1,89 @@
 # AIG — AI That Grows
 
-## Introduction
+**University release v1.0** · [Verification report](RELEASE_VERIFICATION.md)
 
-AIG (AI That Grows) is a university AI Theory project. It explores whether an agent that starts with an empty external memory can gather evidence, connect related concepts and reuse what it saved. It starts with zero saved entries. Each successful research request adds an explanation with cited excerpts to a local SQLite library, and later questions check that library first.
+## Project introduction
 
-Growth means new records, relationships and later reuse. The language and embedding models keep their original weights.
+AIG is a university AI Theory project that answers questions from a growing SQLite library. It starts with zero saved entries. Research adds explanations and cited excerpts. The language and embedding models keep their original weights.
+
+Growth here means new evidence, new relationships and later reuse that you can inspect. [PROJECT.md](PROJECT.md) states the research question and the agent loop.
 
 ## Features
 
 - **Research** streams progress and cited explanations. SQLite stores answers and source excerpts together. Exact recall works offline. Local MiniLM ranks related entries before Groq considers saved evidence or Tavily searches the web.
 - **Knowledge** reconstructs a directed NetworkX graph from SQLite. Explore the eight organizational domains, inspect supporting excerpts and review conflicting claims. The Three.js view has a keyboard-accessible 2D alternative.
 - **Sandbox** combines recent dialogue, retrieved evidence and an optional scenario. The model proposes actions and narrates fictional consequences. The local engine checks available actions, resource use and the step budget.
+- **Provider settings** show which keys are missing and offer a confirmed memory reset with a verified backup.
 
 ## Technical architecture
 
-A single FastAPI process serves the built React interface and the local API. The browser never contacts a provider directly, and API keys stay in the backend.
+The React and TypeScript frontend uses Vite and serves three workspaces through a single FastAPI process. The browser talks to the local API. Python handles provider calls, retrieval, validation and storage.
 
-```text
-Browser: React + TypeScript (Research, Knowledge, Sandbox)
-   |  JSON and newline-delimited events over HTTP
-FastAPI backend
-   |-- Research pipeline: recall, ranking, evidence checks, citation validation
-   |-- Knowledge graph: claim validation, taxonomy, traversal
-   |-- Sandbox: evidence retrieval, action rules, step budget
-   |-- SQLite: answers, sources, vectors, graph, experimental records
-   |-- MiniLM on the CPU: local embeddings
-   '-- External services: Groq (language model), Tavily (web search)
+```mermaid
+flowchart TD
+  UI["Research · Knowledge · Sandbox"] --> API["FastAPI"]
+  API --> R["Research and citation validation"]
+  API --> G["NetworkX graph and taxonomy"]
+  API --> E["Bounded experiment sessions"]
+  E --> M["MiniLM and evidence retrieval"]
+  R --> M
+  R --> T["Tavily Search"]
+  R --> L["Groq"]
+  E --> L
+  M --> DB[(SQLite)]
+  G --> DB
+  R --> DB
+  E --> DB
 ```
 
 | Layer | Technology |
 | --- | --- |
-| Interface | React, TypeScript, Vite, Three.js for the 3D map, Canvas for the portraits |
-| Backend | Python 3.12, FastAPI, Uvicorn, HTTPX |
-| Memory | SQLite, NetworkX |
-| Local model | Sentence Transformers all-MiniLM-L6-v2 |
-| Hosted services | Groq chat completions and Tavily Search |
-
-The [code map](#code-map) lists the main files.
+| Interface | React, TypeScript, Vite, Three.js |
+| API and agent logic | Python, FastAPI, Pydantic, HTTPX |
+| Semantic retrieval | Sentence Transformers, all-MiniLM-L6-v2 on the CPU |
+| Knowledge graph | NetworkX |
+| Storage | SQLite |
+| External services | Tavily Search, and Groq through an OpenAI-compatible API |
 
 ## AI Theory concepts
 
-| Concept | How AIG implements it | Main code |
-| --- | --- | --- |
-| Intelligent agents | Senses a question and its stored memory, then chooses to recall, synthesize, search or stop | [research.py](backend/research.py) |
-| Knowledge representation | Stores answers, excerpts, signed claims and a category hierarchy | [store.py](backend/store.py), [taxonomy.py](backend/taxonomy.py) |
-| Semantic networks | Builds a directed graph of concepts and labeled relationships backed by quotes | [graph.py](backend/graph.py) |
-| Retrieval-augmented generation | Supplies ranked excerpts to the language model and validates its citation numbers | [semantic.py](backend/semantic.py), [research.py](backend/research.py) |
-| Persistent memory | Commits each answer with its evidence and reuses it after a restart | [store.py](backend/store.py) |
-| Decision-making | The model proposes a scenario action and local rules accept or block it | [experiments.py](backend/experiments.py) |
-| Experiential learning | Saves experimental outcomes and testimony for later retrieval without changing model weights | [experiments.py](backend/experiments.py), [chamber.py](backend/chamber.py) |
-| Simulated behavioural expression | Displays the expression the model reports and animates the portrait, with no claim of real emotion | [Sandbox.tsx](frontend/src/Sandbox.tsx), [Formation.tsx](frontend/src/Formation.tsx) |
+Each concept is explained with its code, checks and limits in [AI_CONCEPTS.md](AI_CONCEPTS.md).
 
-[AI concepts](AI_CONCEPTS.md) explains each one with its tests and limits.
+| Concept | In AIG | Code |
+| --- | --- | --- |
+| Intelligent agents | Perceives a question or scenario, then recalls, reviews evidence, searches or stops | [research.py](backend/research.py) |
+| Knowledge representation | Answers, cited excerpts, signed claims and their origin | [store.py](backend/store.py) |
+| Semantic networks | Concepts joined by labeled, directed relationships with evidence | [graph.py](backend/graph.py) |
+| Retrieval-augmented generation | Retrieved excerpts ground each new answer, and its citations are checked | [research.py](backend/research.py), [providers.py](backend/providers.py) |
+| Persistent memory | Entries, embeddings and claims survive a restart and are reused | [store.py](backend/store.py), [semantic.py](backend/semantic.py) |
+| Decision-making | Actions are proposed by the model and checked against rules, resources and a budget | [experiments.py](backend/experiments.py) |
+| Experiential learning | Outcomes and taught facts are stored with their source type and retrieved later | [chamber.py](backend/chamber.py), [store.py](backend/store.py) |
+| Simulated behavioural expression | A labeled expression selects the particle motion. It is not evidence of emotion. | [Formation.tsx](frontend/src/Formation.tsx) |
 
 [AI concepts and tests](AI_CONCEPTS.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Architecture decisions](DECISIONS.md) · [AI disclosure](AI_USAGE.md)
 
+## Quick start
+
+1. Install [Python 3.12](https://www.python.org/downloads/). The launcher accepts Python 3.11 through 3.13. Release verification used Python 3.12.
+2. Double-click `start.bat` on Windows, or run `./start.sh` on macOS and Linux.
+3. The first start creates `.venv`, installs the packages, downloads the local MiniLM model and creates `.env`. Later starts skip the installation. The browser opens at http://127.0.0.1:8010/ when AIG is ready.
+4. For new research and Sandbox conversation, add your keys to `.env` and restart. See [API configuration](#api-configuration). Saved answers and maps work without keys.
+
+Install Node.js 24 before first launch so the startup script can build the frontend from the locked dependencies. A new copy starts with an empty memory. To carry over an existing one, stop AIG and copy its `.env` and `data` folder into the new folder before starting. Set `AIG_PORT` to use another port.
+
 ## Sandbox
 
-The Sandbox supports local conversation and scenario sessions with a Canvas portrait. Initiation and each turn use the configured chat provider and local memory. Scenario runs are limited to five actions, with up to three per continuation. Research is explicitly requested once per session. Historical experimental evidence remains accessible through Knowledge.
+The Sandbox supports local conversation and scenario sessions with a Canvas portrait. Initiation and each turn use the configured chat provider and local memory. Scenario runs are limited to five actions, with up to three per continuation. Research is explicitly requested once per session, and a failed attempt does not use up the request. A conversation stays open while you visit other pages. Historical experimental evidence remains accessible through Knowledge.
 
 ## Reset AIG Memory
 
-Open Provider settings, expand Reset AIG Memory and type the exact confirmation phrase shown. The local server verifies a SQLite backup in the database directory's backups folder before clearing learned records. The reset ends all experiments, invalidates older writes and reloads open tabs. The eight taxonomy roots and provider configuration remain. This assumes one backend process.
+Open Provider settings, expand Reset AIG Memory and type the exact confirmation phrase shown. The local server verifies a SQLite backup in the database directory's backups folder before clearing learned records, including tables kept from earlier versions. The reset ends all experiments, invalidates older writes and reloads open tabs. The eight taxonomy roots and provider configuration remain. This assumes one backend process.
 
 To recover, stop the server and point AIG_DB at a copy of the named backup in a fresh directory, then restart. Keep the original backup intact. Backups contain the prior research and experimental data.
 
 ## How a question is answered
 
-1. FastAPI checks for a normalized repeat in SQLite. A hit skips embedding and provider calls.
+1. FastAPI checks for a normalized repeat in SQLite. Case, spacing and final punctuation do not matter, but a factorial such as “5!” stays distinct from “5”. A hit skips embedding and provider calls.
 2. On a miss with saved entries, MiniLM ranks candidates locally. A close rewrite can reuse the answer when the question score and the intent rules both qualify.
 3. For a related question, Groq checks saved source excerpts first. If they are insufficient, AIG can search once with Tavily. A miss with no candidates or **Research again** starts with web search.
 4. AIG validates the citation numbers against the supplied excerpts before saving a new explanation. Expand the sources to check factual support yourself. Valid numbers alone cannot establish that a claim is true.
@@ -82,11 +98,11 @@ On upgrade, rebuild the frontend and restart the server. Refresh any cached page
 
 **Knowledge** opens the 3D memory network. Each glowing point represents one canonical concept. Solid lines connect recorded claims. Wire outlines show organizational groups and dashed empty outlines contain no acquired knowledge. Shared concepts move into the chosen branch. Hover to highlight, select a domain to move closer and select a point to inspect evidence. Zoom in for finer labels. **Inspect concept** provides a list when points overlap.
 
-Click a domain and then its child labels to move deeper. The floating arrow and Escape return one level and restore the previous camera view. Click an ancestor in the breadcrumb to jump back. **All domains**, Home or a click on empty canvas clears focus and returns to the eight roots. Focus and return use the same 700 ms easing.
+Click a domain and then its child labels to move deeper. The floating arrow and Escape return one level and restore the previous camera view. Click an ancestor in the breadcrumb to jump back. **All domains**, Home or a click on empty canvas clears focus and returns to the eight roots. Focus and return use the same 700 ms easing. New knowledge appears without moving the camera.
 
 Drag to orbit, right-drag to pan and scroll to zoom. With the 3D canvas focused, use the arrow keys to rotate, Shift with arrows to pan, plus or minus to zoom and Home to reset. Use **Browse domains** with Tab and Enter for branch access. Reduced motion preferences suppress the portrait animation and camera transitions.
 
-**2D** offers labeled arrows, direct keyboard selection with Enter or Space, pan and zoom. It activates automatically if WebGL 2 is unavailable. Follow connected concepts and two-hop neighbors in the inspector. A path indicates connectivity only.
+**2D** offers labeled arrows, direct keyboard selection with Enter or Space, pan and zoom towards the pointer. It activates automatically if WebGL 2 is unavailable. Follow connected concepts and two-hop neighbors in the inspector. A path indicates connectivity only.
 
 Select a labeled arrow to open its evidence, or expand **Evidence** in the inspector to read the matched words. **Original excerpt** shows the surrounding text. The entry button opens the saved answer with the original citation number. An exclamation mark on a 2D link and a conflict notice in the inspector flag disputed claims. A dashed arrow and a NOT label indicate explicit negation. AIG retains both claims without choosing a winner.
 
@@ -129,9 +145,9 @@ MiniLM compares changed wording with saved questions and explanations. The feed 
 
 Expand a reused source to see its original entry and citation number. Every newly written answer adds one entry. **Research again** bypasses memory for the submitted wording, or the saved question when used in Knowledge. A successful refresh adds a separate version. Earlier versions remain available even if a refresh fails.
 
-## Installation and local execution
+## Installation and local execution commands
 
-Use Python 3.12 and Node.js 22.12+ or 24. Run these commands in PowerShell at the repository root. If the dependencies, model cache and build already exist, run the last command with the Python interpreter from that environment.
+The [quick start](#quick-start) runs these steps for you. Use Python 3.12 and Node.js 22.12+ or 24. Run these commands in PowerShell at the repository root. If the dependencies, model cache and build already exist, run the last command with the Python interpreter from that environment.
 
 ```powershell
 python -m venv .venv
@@ -144,15 +160,13 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 .\.venv\Scripts\python.exe -m uvicorn backend.main:create_app --factory --host 127.0.0.1 --port 8010
 ```
 
-Open [AIG](http://127.0.0.1:8010/) or the [API docs](http://127.0.0.1:8010/docs). Press Ctrl+C in the server terminal to stop it. On macOS or Linux use `python3.12`, `.venv/bin/python`, `npm` and `cp -n .env.example .env` for the corresponding commands. On macOS use the default pip index for PyTorch.
+Each page and saved entry has its own address, so Back, Forward and reload keep your place. Open [AIG](http://127.0.0.1:8010/) or the [API docs](http://127.0.0.1:8010/docs). Press Ctrl+C in the server terminal to stop it. On macOS or Linux use `python3.12`, `.venv/bin/python`, `npm` and `cp -n .env.example .env` for the corresponding commands. On macOS use the default pip index for PyTorch.
 
 The one-time model setup fetches a pinned all-MiniLM-L6-v2 snapshot with a single ~90 MB weights file. Skip that command if already cached for this user. AIG uses the CPU and loads only local files. Startup fills missing vectors in batches without editing saved entries. If the cache is missing, exact recall still works. Install the model and restart to enable semantic comparison. AIG stops on an unavailable comparison instead of silently sending the question to the web.
 
 FastAPI mounts the built interface at startup. Build before starting the server. For hot reload, run the backend on port 8000 with `--reload` and run `npm.cmd run dev --prefix frontend` in a second terminal. Open the Vite URL. Vite proxies /api to port 8000.
 
 ## API configuration
-
-New research needs a Groq key and a Tavily key. Sandbox conversation needs the Groq key. Saved answers and the knowledge map work without them.
 
 Fill in the blank LLM_API_KEY and TAVILY_API_KEY values in the repository-root .env file. Save it as UTF-8 and restart the backend. Each setting uses the first nonblank value from the process environment, the root file and the defaults below. The working directory does not affect file lookup. Provider settings show which keys are missing. “API online” means the local backend responded. Only a provider request tests the corresponding key.
 
@@ -166,9 +180,9 @@ Fill in the blank LLM_API_KEY and TAVILY_API_KEY values in the repository-root .
 | AIG_DB | SQLite file relative to the repository root or absolute, default data/aig.sqlite3 |
 | AIG_SIMILARITY_THRESHOLD | Minimum cosine score for candidates, default 0.55. Use a value above 0 and at most 1. Restart after changing it. |
 
-Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpoints when upgrading an older .env. AIG cannot determine account billing status. If Groq reports a short per-minute limit, AIG waits and retries up to four times within about 75 seconds. It stops on daily, longer or unknown limits and never switches models. Keep keys server-side. The configured services receive their respective bearer keys. Search receives the question. The model receives the question and bounded excerpts. Avoid private data. Keep the unauthenticated server on loopback.
+Use free-tier Groq and Tavily accounts with paid usage disabled. Check the endpoints when upgrading an older .env. AIG cannot determine account billing status. When Groq asks for a short pause, AIG waits and retries up to four times within 75 seconds. It stops on longer or daily limits and never switches to another model. Keep keys server-side. The configured services receive their respective bearer keys. Search receives the question. The model receives the question and bounded excerpts. Avoid private data. Keep the unauthenticated server on loopback. Requests that change data are refused when they come from another website.
 
-## University demonstration
+## Demonstration
 
 1. Start with a fresh database. In PowerShell set `$env:AIG_DB = "data/demo.sqlite3"` before launching the server. Use a new filename for a clean run. Confirm zero entries and sources.
 2. In Research ask “What is a black hole?” Inspect the cited excerpts. Repeat the question with different capitalization and check that counts stay fixed.
@@ -230,17 +244,14 @@ The first command runs the isolated graph regression cases. The second reads the
 - Add `?entry_id=N` to either graph POST endpoint below to recheck a specific saved entry. An unknown ID returns 404.
 - POST /api/graph/local scans the next three locally unchecked entries and returns the number scanned, supported matches and whether more remain.
 - POST /api/graph/backfill?limit=3 processes one batch of 1–3 pending entries. Missing credentials, a busy indexer and extraction failure return 503, 409 and 502 respectively.
-
 - GET /api/health reports availability and missing variable names.
 - POST /api/research accepts `{"question":"Why is the sky blue?","force_research":false}` with 1–400 trimmed characters. Omit the flag for normal recall or set it to true to bypass recall. Invalid input returns 422. Missing required credentials detected before streaming return 503. Missing Tavily credentials discovered after evidence review produce a streamed error. Read newline-delimited JSON through the terminal `complete` or `error` event, even for HTTP 200. Each `match` includes `entry_id`, `score` and `equivalent`. Successful responses include `entry` and `origin` (`memory`, `synthesis`, `hybrid` or `research`). If the stream closes early, refresh Knowledge before retrying.
 - GET /api/knowledge lists entries newest first and reports total entries and unique cited URLs.
 - GET /api/knowledge/{id} returns an explanation and numbered sources, or 404.
-- POST /api/experiments starts a temporary Sandbox session and returns its ID.
-- POST /api/experiments/{id}/turn accepts a `kind` of `awaken`, `message`, `scenario`, `step`, `teach` or `research` with up to 2,000 characters of `text`. It returns the reply, activity events and scenario state. Every kind calls the language model.
-- GET /api/experiments/{id}/phase reports the current phase of a turn.
-- POST /api/experiments/{id}/control/{operation} accepts `suspend`, `resume` or `terminate`.
-- GET /api/chamber/memory/{id} returns one saved experimental record, or 404.
-- POST /api/memory/reset backs up and clears learned records. It requires the confirmation phrase shown in Provider settings.
+- POST /api/experiments starts a Sandbox session and returns its key. POST /api/experiments/{key}/control/{operation} suspends, resumes or terminates it. GET /api/experiments/{key}/phase reports progress.
+- POST /api/experiments/{key}/turn accepts `{"kind":"message","text":"Hello"}`. The kinds are `awaken`, `message`, `scenario`, `step`, `teach` and `research`. An expired session returns 404.
+- GET /api/chamber/memory/{id} returns one saved experimental finding or taught fact.
+- POST /api/memory/reset requires the exact confirmation phrase, saves a backup and clears learned records.
 
 ## Code map
 
@@ -254,13 +265,28 @@ The first command runs the isolated graph regression cases. The second reads the
 | [frontend/src/Graph.tsx](frontend/src/Graph.tsx) | Interactive map, evidence inspector and indexing control |
 | [backend/semantic.py](backend/semantic.py) | Offline MiniLM, normalization, ranking and intent checks |
 | [backend/research.py](backend/research.py) | Retrieval decisions, evidence selection, validation and streamed events |
-| [backend/experiments.py](backend/experiments.py) | Sandbox sessions, scenario rules, step budget and saved findings |
-| [backend/chamber.py](backend/chamber.py) | Evidence retrieval for Sandbox turns |
-| [backend/taxonomy.py](backend/taxonomy.py) | Category rules and the domain hierarchy |
-| [backend/quota.py](backend/quota.py) | Provider rate limits and cooldowns |
-| [frontend/src/Sandbox.tsx](frontend/src/Sandbox.tsx) and [Formation.tsx](frontend/src/Formation.tsx) | Sandbox controls and the animated portrait |
 | [backend/providers.py](backend/providers.py) | Tavily and chat completions adapters, error handling and prompts |
+| [backend/experiments.py](backend/experiments.py) and [chamber.py](backend/chamber.py) | Sandbox sessions, scenario rules and experimental memory |
+| [frontend/src/Sandbox.tsx](frontend/src/Sandbox.tsx) | Conversation, scenario controls and activity feed |
+| [frontend/src/Space.tsx](frontend/src/Space.tsx) | 3D map and camera |
+| [start.py](start.py) | First-run setup and launch |
 | [frontend/src/api.ts](frontend/src/api.ts) | Typed requests and newline-delimited event parsing |
 | [frontend/src/main.tsx](frontend/src/main.tsx) and [Panels.tsx](frontend/src/Panels.tsx) | Research and Knowledge views, refresh controls, matches and citations |
 
 See [project goals](PROJECT.md), [technical decisions](DECISIONS.md), [contributor guidance](AGENTS.md) and [AI disclosure](AI_USAGE.md).
+
+## Release views
+
+![Research workspace on a fresh installation](docs/Research.png)
+
+![Knowledge workspace on a fresh installation](docs/Knowledge.png)
+
+![Sandbox workspace on a fresh installation](docs/Sandbox.png)
+
+## Future development
+
+Measure retrieval quality on a larger labeled corpus and evaluate scenario consistency across repeated runs.
+
+## Verified release checks
+
+169 backend tests and 11 frontend tests passed. TypeScript and the Vite production build passed. Live provider, browser and reset results are recorded in [RELEASE_VERIFICATION.md](RELEASE_VERIFICATION.md).

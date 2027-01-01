@@ -1,5 +1,17 @@
 # AIG decisions
 
+## Addresses and page state
+
+Pages and entries use the URL hash. It needs no server routes or router package, and Back, Forward and reload work. The Sandbox stays mounted but hidden because its conversation exists only in the page. Its animation stops while hidden.
+
+## Short rate limits
+
+Free Groq accounts have a per-minute token budget, so a pause of a few seconds is normal. The model adapter waits outside its lock, so suspending or terminating an experiment still cancels the turn. Retries, total waiting time and the prompt are bounded. A daily limit is reported at once because waiting cannot help.
+
+## One-step start
+
+`start.py` uses only the standard library because it runs before anything is installed. It never overwrites `.env` or an existing database, and it stops if the port is taken so that an older copy is not mistaken for the new one.
+
 ## Sandbox reset
 
 The physical chamber is archived at local tag phase5-before-cleanup. Conversation helpers and experimental evidence remain available.
@@ -95,3 +107,7 @@ IBM Plex Mono is bundled locally. The animated canvas in `Orb.tsx` represents ag
 The Knowledge view loads Three.js on demand. `constellation.ts` places domains at separate anchors and recursively distributes their children along a spiral in local coordinates. Each canonical node has one rendered position. Its default position favors the smaller domain when membership overlaps. Focusing a different branch moves the point to its other location.
 
 `Space.tsx` batches points, factual segments and organizational outlines into three draw groups. The labels use a projected canvas overlay with collision checks. Idle scenes render on demand. Camera movement and new IDs observed between graph reads schedule finite animation frames. The pixel ratio is capped at 1.6. `Graph.tsx` retains the directed SVG map for keyboard users, missing WebGL 2 and context loss. Spatial distance carries no inferential meaning.
+
+## AIG v1.0
+
+Keep scenario generation to one model completion per decision. For Groq GPT-OSS 120B, request low reasoning effort and reserve 1,800 completion tokens for the JSON and reasoning combined. The application rejects truncated content before parsing or saving it.

@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react'
 
 export type Motion = 'Dormant' | 'Active' | 'Generating' | 'Retrieving' | 'Acquiring' | 'Suspended' | 'Curious' | 'Calm'
 
-export function Formation({ motion }: { motion: Motion }) {
+export function Formation({ motion, visible }: { motion: Motion; visible: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const elapsed = useRef(0)
   useEffect(() => {
+    if (!visible) return
     const node = canvas.current!
     const ctx = node.getContext('2d')!
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -59,6 +60,6 @@ export function Formation({ motion }: { motion: Motion }) {
       observer.disconnect()
       reduced.removeEventListener('change', reset)
     }
-  }, [motion])
+  }, [motion, visible])
   return <canvas ref={canvas} aria-label={motion + ' particle formation'} role="img" />
 }
